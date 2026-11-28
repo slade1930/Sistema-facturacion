@@ -366,6 +366,61 @@ async def test_panel_muestra_solo_lo_que_devuelve_el_backend(monkeypatch, sesion
 
 
 @pytest.mark.anyio
+async def test_panel_usa_recomendaciones_de_arranque_y_anade_al_pedido(
+    monkeypatch, sesion_portal
+):
+    carrito: list[dict[str, Any]] = []
+
+    class SesionFalsa:
+        pass
+
+    sesion_falsa = SesionFalsa()
+    sesion_falsa.carrito = carrito
+    monkeypatch.setattr(inicio, "sesion", sesion_falsa)
+    api = ApiFalsa(
+        {
+            "/historial": {"items": []},
+            "/pedidos": {"items": []},
+            "/productos": [],
+            "/recomendaciones": {
+                "titulo": "Recomendado para empezar",
+                "es_arranque": True,
+                "recomendaciones": [
+                    {
+                        "producto_id": 2,
+                        "nombre": "Producto del sector",
+                        "precio_caja": "10.00",
+                        "precio_unidad": "1.00",
+                        "unidades_por_caja": 10,
+                        "razon": "Lo piden 3 de 4 empresas de tecnología",
+                        "origen": "sector",
+                    }
+                ],
+            },
+        }
+    )
+    monkeypatch.setattr(auth, "cliente_portal", lambda: api)
+
+    async with user_simulation(root=inicio.pagina_inicio) as user:
+        await user.open("/")
+        await user.should_see("Recomendado para empezar")
+        await user.should_see("Lo piden 3 de 4 empresas de tecnología")
+        await user.should_see("sector")
+        await user.should_see("Añadir al carrito")
+        user.find(kind=ui.button, content="Añadir al carrito").click()
+        await user.should_see("Añadido al pedido.")
+
+    ruta, parametros = next(
+        (ruta, kwargs)
+        for ruta, kwargs in api.llamadas
+        if ruta.endswith("/recomendaciones")
+    )
+    assert ruta == "/api/v1/empresas/7/recomendaciones"
+    assert parametros["params"]["n"] == 5
+    assert carrito[0]["producto_id"] == 2
+
+
+@pytest.mark.anyio
 async def test_portal_sin_token_pide_login(monkeypatch):
     monkeypatch.setattr(auth, "token", lambda: None)
 
