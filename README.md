@@ -34,6 +34,37 @@ curl http://localhost:8000/health
 
 Si algo falla, revisá [errores comunes](docs/despliegue/errores-comunes.md).
 
+## Crear el administrador
+
+1. Definí tus propios valores en `.env`. Para la creación podés exportar `ADMIN_PASSWORD` en tu terminal; si no la definís, la CLI te la pedirá de forma interactiva. No escribas ese valor en un archivo versionado ni lo pases como argumento.
+2. Con los contenedores levantados, ejecutá:
+
+   ```bash
+   docker compose exec backend python -m app.cli.crear_admin --usuario nombre-elegido
+   ```
+
+3. Entrá a `http://localhost:8080/login`, iniciá sesión con ese usuario y completá el cambio de clave que se pide en el primer acceso.
+
+## Registrar una empresa de prueba
+
+1. Abrí `http://localhost:8080/registro`.
+2. Completá nombre de la empresa, RUC, correo, dirección, teléfono, sucursal, sector (`tecnologia`, `turismo` o `supermercado`) y una contraseña de tu elección que cumpla la política: entre 8 y 64 caracteres, con al menos una mayúscula y un número. No hay valores por defecto.
+3. Al guardar se inicia sesión y se abre `/portal/inicio`. En `/portal/catalogo` solo aparecen productos de tu sector.
+4. Agregá productos al carrito y confirmá la compra. El pedido y la factura se crean juntos; la factura aparece en `/portal/facturas` con detalle y descarga de PDF.
+
+## Base de datos de pruebas
+
+El repositorio incluye `backend/tests/fixtures/usuarios_prueba.sql` con una cuenta de administrador y una de empresa, listas para probar altas de categorías, productos y compras. Trae solo los hashes: las contraseñas no se versionan y se comparten por el equipo.
+
+Con los contenedores levantados y después de correr las migraciones, cargala así:
+
+```bash
+docker compose exec -T db psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" \
+  < backend/tests/fixtures/usuarios_prueba.sql
+```
+
+El script se puede repetir: no duplica filas y deja los contadores de IDs en su lugar. Si levantás la app con un volumen nuevo (`docker compose down -v`), volvé a cargarlo para recuperar las dos cuentas.
+
 ## Comandos útiles
 
 ```bash
@@ -78,7 +109,7 @@ Cada equipo trabaja en su rama y trae lo nuevo con `git merge desarrollo`. Prohi
 ## Tecnologías
 
 - Backend: Python, FastAPI, SQLAlchemy, Alembic.
-- Interfaz: Swagger UI de FastAPI (NiceGUI está planeado; `ui/` aún vacío).
+- Interfaz: NiceGUI en `ui/` (13 rutas, cliente `httpx` server-side y 71 pruebas de UI). Swagger UI de FastAPI sigue disponible en `/docs`.
 - Base de datos: PostgreSQL.
 - Infraestructura: Docker, Docker Compose.
 - Pruebas: pytest.

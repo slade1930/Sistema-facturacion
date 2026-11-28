@@ -19,6 +19,7 @@ from sqlalchemy import (
     Text,
     UniqueConstraint,
     func,
+    text,
 )
 from sqlalchemy import Enum as SAEnum
 from sqlalchemy.orm import Mapped, mapped_column, relationship
@@ -46,6 +47,12 @@ class TipoEmpaque(str, Enum):
     UNIDAD = "unidad"
 
 
+class SectorEmpresa(str, Enum):
+    TECNOLOGIA = "tecnologia"
+    TURISMO = "turismo"
+    SUPERMERCADO = "supermercado"
+
+
 def _valores(enum_cls):
     # Ojo: guardamos el value en minúsculas, no el nombre del miembro.
     return [miembro.value for miembro in enum_cls]
@@ -56,6 +63,10 @@ class Categoria(Base):
 
     id: Mapped[int] = mapped_column(BIGINT, primary_key=True)
     nombre: Mapped[str] = mapped_column(String(100), nullable=False, unique=True)
+    sector: Mapped[SectorEmpresa | None] = mapped_column(
+        SAEnum(SectorEmpresa, name="sector_empresa", values_callable=_valores),
+        nullable=True,
+    )
 
     productos: Mapped[list["Producto"]] = relationship(
         "Producto", back_populates="categoria"
@@ -67,6 +78,10 @@ class Producto(TimestampMixin, Base):
     __table_args__ = (
         UniqueConstraint("sku", name="uq_producto_sku"),
         CheckConstraint("unidades_por_caja >= 1", name="ck_producto_unidades"),
+        CheckConstraint(
+            "descuento_pct >= 0 AND descuento_pct <= 90",
+            name="ck_producto_descuento",
+        ),
         Index("ix_producto_categoria", "categoria_id"),
     )
 
@@ -79,6 +94,8 @@ class Producto(TimestampMixin, Base):
     sku: Mapped[str] = mapped_column(String(50), nullable=False)
     codigo_barras: Mapped[str | None] = mapped_column(String(50), nullable=True)
     descripcion_corta: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    marca: Mapped[str | None] = mapped_column(String(100), nullable=True)
+    presentacion: Mapped[str | None] = mapped_column(String(50), nullable=True)
     imagen: Mapped[str | None] = mapped_column(String(100), nullable=True)
     precio_caja: Mapped[Decimal] = mapped_column(Numeric(14, 2), nullable=False)
     precio_media_caja: Mapped[Decimal | None] = mapped_column(
@@ -94,6 +111,12 @@ class Producto(TimestampMixin, Base):
     )
     unidades_por_caja: Mapped[int] = mapped_column(
         Integer, nullable=False, default=1, server_default="1"
+    )
+    descuento_pct: Mapped[Decimal] = mapped_column(
+        Numeric(5, 2),
+        nullable=False,
+        default=Decimal("0.00"),
+        server_default=text("0.00"),
     )
     aplica_itbms: Mapped[bool] = mapped_column(
         Boolean, nullable=False, default=True, server_default="true"
@@ -125,6 +148,11 @@ class ClienteB2B(Base):
     email_contacto: Mapped[str] = mapped_column(String(254), nullable=False)
     telefono: Mapped[str | None] = mapped_column(String(60), nullable=True)
     direccion: Mapped[str | None] = mapped_column(Text, nullable=True)
+    sucursal: Mapped[str | None] = mapped_column(String(150), nullable=True)
+    sector: Mapped[SectorEmpresa | None] = mapped_column(
+        SAEnum(SectorEmpresa, name="sector_empresa", values_callable=_valores),
+        nullable=True,
+    )
     fecha_registro: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, server_default=func.now()
     )
@@ -142,6 +170,11 @@ class PedidoB2B(TimestampMixin, Base):
     __table_args__ = (
         Index("ix_pedido_b2b_cliente", "cliente_id"),
         Index("ix_pedido_b2b_factura_generada", "factura_generada_id"),
+        UniqueConstraint(
+            "cliente_id",
+            "clave_idempotencia",
+            name="uq_pedido_b2b_cliente_idempotencia",
+        ),
     )
 
     id: Mapped[int] = mapped_column(BIGINT, primary_key=True)
@@ -167,6 +200,7 @@ class PedidoB2B(TimestampMixin, Base):
         nullable=True,
         comment="Referencia a factura. Sin UNIQUE: un pedido por factura no era requisito.",
     )
+    clave_idempotencia: Mapped[str | None] = mapped_column(String(64), nullable=True)
 
     cliente: Mapped["ClienteB2B"] = relationship(
         "ClienteB2B", back_populates="pedidos"
