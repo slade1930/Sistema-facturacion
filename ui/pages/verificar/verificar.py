@@ -2,6 +2,7 @@ from typing import Any
 
 from nicegui import ui
 
+from components.acetato import ticket_documento
 from components.forms import (
     boton_orquidea,
     campo_orquidea,
@@ -12,7 +13,7 @@ from components.forms import (
 )
 from components.admin.seguridad import conectar_sesion
 from components.layout import montar_layout
-from components.shared import sello_emitir, sello_estado, total_animado
+from components.shared import sello_emitir
 from state.cliente_api import ClienteApi, ErrorApi
 
 cliente = ClienteApi()
@@ -79,27 +80,20 @@ async def pagina_verificar(numero_serie: str = "", codigo: str = "") -> None:
             return
 
         with resultado:
-            with ui.element("section").classes("orq-ticket w-full"):
-                with ui.row().classes("orq-ticket-cabecera w-full"):
-                    with ui.column().classes("gap-0"):
-                        ui.label(_valor(datos, "numero_serie") or serie).classes(
-                            "orq-ticket-folio"
-                        )
-                        ui.label("Factura válida").classes("orq-ticket-fecha")
-                    sello_estado(_valor(datos, "estado") or "emitida")
-
-                with ui.column().classes("orq-ticket-datos w-full"):
+            ticket_documento(
+                folio=_valor(datos, "numero_serie") or serie,
+                fecha="Factura válida",
+                estado=_valor(datos, "estado") or "emitida",
+                campos=tuple(
+                    (etiqueta, _valor(datos, campo))
                     for etiqueta, campo in (
                         ("Código de verificación", "codigo_verificacion"),
                         ("Fecha", "fecha"),
                         ("Cliente", "cliente_nombre"),
-                    ):
-                        with ui.element("div").classes("orq-dato"):
-                            ui.label(etiqueta).classes("orq-dato-etiqueta")
-                            ui.label(_valor(datos, campo)).classes("orq-dato-valor")
-
-                with ui.column().classes("orq-ticket-totales"):
-                    total_animado(_valor(datos, "total"))
+                    )
+                ),
+                total=_valor(datos, "total"),
+            )
 
         sello_emitir(_valor(datos, "numero_serie") or serie, titulo="Válida")
         notificar("Factura válida. Los datos coinciden con el registro.")

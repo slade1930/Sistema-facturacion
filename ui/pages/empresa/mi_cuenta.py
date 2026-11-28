@@ -5,6 +5,7 @@ from typing import Any
 
 from nicegui import ui
 
+from components.acetato import ticket_documento
 from components.forms import boton_enlace, boton_orquidea, mostrar_error
 from components.portal import montar_portal, salir
 from components.shared import estado_cargando, estado_vacio
@@ -53,25 +54,18 @@ async def pagina_mi_cuenta() -> None:
                 )
             return
         with resultado:
-            with ui.element("section").classes("orq-ticket w-full"):
-                ui.label(str(empresa.get("nombre") or "")).classes("orq-ticket-titulo")
-                campos = (
-                    ("RUC", empresa.get("ruc")),
-                    ("Sucursal", empresa.get("sucursal") or "—"),
-                    (
-                        "Sector",
-                        SECTORES.get(str(empresa.get("sector") or ""), "—"),
-                    ),
-                )
-                for etiqueta, valor in campos:
-                    with ui.element("div").classes("orq-dato"):
-                        ui.label(etiqueta).classes("orq-dato-etiqueta")
-                        ui.label(str(valor or "")).classes("orq-dato-valor")
-                if datos.get("debe_cambiar_clave"):
-                    ui.label("Debes actualizar tu contraseña.").classes("orq-error")
-                ui.label(f"Cuenta #{datos.get('cuenta_id') or ''}").classes(
-                    "orq-bloque-ayuda"
-                )
+            campos = [
+                ("RUC", empresa.get("ruc")),
+                ("Sucursal", empresa.get("sucursal") or "—"),
+                ("Sector", SECTORES.get(str(empresa.get("sector") or ""), "—")),
+                ("Cuenta", f"#{datos.get('cuenta_id') or ''}"),
+            ]
+            if datos.get("debe_cambiar_clave"):
+                campos.append(("Aviso", "Debes actualizar tu contraseña."))
+            ticket_documento(
+                titulo=str(empresa.get("nombre") or ""),
+                campos=tuple(campos),
+            )
             with ui.row().classes("orq-barra-acciones w-full"):
                 boton_enlace(
                     "Cambiar contraseña",

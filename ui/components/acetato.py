@@ -29,6 +29,7 @@ from components.shared import (
     precio_con_descuento,
     sello_estado as sello_legacy,
     tabla_orquidea,
+    ticket_documento as documento_base,
     ticket_factura,
     ticket_resumen,
 )
@@ -432,16 +433,14 @@ def confirmacion(
     return dialogo
 
 
-def documento(
-    factura: dict[str, Any],
-    columnas_lineas: list[dict[str, Any]],
-    *,
-    compacto: bool = False,
-) -> Any:
-    """Única entrada para los siete sitios que antes armaban el ticket a mano."""
-    ticket = ticket_factura(factura, columnas_lineas, compacto=compacto)
-    ticket.classes("acetato-ticket")
-    return ticket
+def documento(**kwargs: Any) -> Any:
+    """Única entrada para los sitios que antes armaban el ticket a mano."""
+    return documento_base(**kwargs)
+
+
+def ticket_documento(**kwargs: Any) -> Any:
+    """Alias legible para las páginas que muestran pedidos y comprobantes."""
+    return documento_base(**kwargs)
 
 
 def resumen_documento(
@@ -485,4 +484,5 @@ __all__ = [
     "selector_orquidea",
     "sello_estado",
     "tabla_datos",
+    "ticket_documento",
 ]
