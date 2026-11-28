@@ -71,9 +71,35 @@ El seed es idempotente: si se corre dos veces, omite lo que ya existe y no dupli
 ## Registrar una empresa de prueba
 
 1. Abrí `http://localhost:8080/registro`.
-2. Completá nombre de la empresa, RUC, correo, dirección, teléfono, sucursal, sector (`tecnologia`, `turismo` o `supermercado`) y una contraseña de tu elección que cumpla la política: entre 8 y 64 caracteres, con al menos una mayúscula y un número. No hay valores por defecto.
+2. Completá nombre de la empresa, RUC, correo, dirección, teléfono, sucursal, sector (`tecnologia`, `turismo`, `supermercado`, `alimentos`, `construccion`, `salud`, `educacion`, `comercio` u `otros`) y una contraseña de tu elección que cumpla la política: entre 8 y 64 caracteres, con al menos una mayúscula y un número. No hay valores por defecto.
 3. Al guardar se inicia sesión y se abre `/portal/inicio`. En `/portal/catalogo` solo aparecen productos de tu sector.
 4. Agregá productos al carrito y confirmá la compra. El pedido y la factura se crean juntos; la factura aparece en `/portal/facturas` con detalle y descarga de PDF.
+
+## Recomendaciones de arranque en frío
+
+Una empresa recién registrada no tiene historial propio, pero el portal igual le muestra productos útiles. El panel `/portal/inicio` usa `GET /api/v1/empresas/{id}/recomendaciones` con el token de la sesión: una empresa solo puede consultar la suya; un administrador puede revisar cualquiera.
+
+- **Privacidad:** solo se cuentan empresas distintas por producto. Nunca se devuelve qué empresa pidió qué ni se mezclan datos identificables.
+- **Umbral:** un producto entra al ranking cuando lo pidieron al menos `MIN_EMPRESAS` empresas distintas (3 por defecto) en los últimos `VENTANA_DIAS` días. Los pedidos antiguos pesan menos con una semivida de `DECAIMIENTO_DIAS` días.
+- **Respaldo:** si el sector no tiene suficiente historial, se usa el ranking global; si tampoco hay, se muestran novedades del catálogo. Solo aparecen productos activos con existencias.
+- **Mezcla gradual:** con pedidos propios, el peso del historial crece como `pedidos / (pedidos + K)` y se combina con el ranking del sector sin reemplazar al ML actual.
+- **Razones legibles:** cada tarjeta indica si viene del sector, del historial propio o de la plataforma, y se puede añadir al pedido desde la misma tarjeta.
+
+Los parámetros `MIN_EMPRESAS`, `K`, `DECAIMIENTO_DIAS` y `VENTANA_DIAS` se ajustan en `.env.local`; mirá [variables de entorno](docs/despliegue/variables-de-entorno.md).
+
+### Datos demo
+
+Para probar el arranque en frío sin inventar secretos ni tocar datos reales:
+
+```bash
+cd backend
+python -m app.cli.seed_demo_recomendaciones --simular   # solo muestra el plan
+python -m app.cli.seed_demo_recomendaciones             # siembra en la base compartida
+```
+
+La siembra crea empresas y pedidos marcados con RUC `DEMO-FRIO-*` y notas de demostración. Es idempotente: repetirla no duplica nada. Si un sector no tiene al menos dos productos activos con stock, se omite y se informa. Los ejemplos reales contra Neon están en [evidencia de arranque en frío](docs/evidencia_arranque_frio.md).
+
+El administrador puede corregir el sector de una empresa desde `/admin/empresas` o con `PUT /api/v1/admin/empresas/{id}/sector`; esto también permite arreglar las empresas que quedaron en `otros` cuando no tenían rubro cargado.
 
 ## Base de datos de pruebas
 
@@ -149,5 +175,6 @@ Cada equipo trabaja en su rama y trae lo nuevo con `git merge desarrollo`. Prohi
 - [Instalación](docs/despliegue/instalacion.md) y [Docker](docs/despliegue/docker.md)
 - [Variables de entorno](docs/despliegue/variables-de-entorno.md)
 - [Guía para ejecutar las pruebas](docs/despliegue/prueba.md)
+- [Evidencia de arranque en frío contra Neon](docs/evidencia_arranque_frio.md)
 - [Errores comunes](docs/despliegue/errores-comunes.md)
 - [Manual de usuario](docs/manual/manual-de-usuario.md)
