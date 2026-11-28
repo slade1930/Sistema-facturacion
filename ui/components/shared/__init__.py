@@ -181,6 +181,7 @@ def ticket_factura(
     *,
     compacto: bool = False,
 ) -> Any:
+    """Documento de la factura con los metadatos que añadió Moisés."""
     campos = (
         ("Cliente", "cliente_nombre"),
         ("RUC", "cliente_ruc"),
@@ -221,6 +222,7 @@ def ticket_factura(
         columnas_lineas=columnas_lineas,
         compacto=compacto,
     )
+
 
 
 def ticket_resumen(
