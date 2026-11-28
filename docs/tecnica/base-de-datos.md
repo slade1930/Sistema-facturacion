@@ -37,10 +37,11 @@ El sistema usa PostgreSQL con las tablas base y las nuevas tablas de seguridad e
 
 ## Migraciones
 El proyecto cuenta con **6 migraciones** registradas en `backend/alembic/versions/`:
-1. `0001_inicial.py`
-2. `0002_correcciones_fidelidad_original.py`
-3. `0003_anomalias...`
-4. `0004_en_revision_factura.py`
-5. `0005_portal_empresas.py`
-6. `0006_catalogo_ofertas.py`
+1. `0001_inicial.py` - **Estructura inicial:** crea las tablas principales para la configuración del negocio, productos, facturas, clientes y pedidos B2B. 
+2. `0002_correcciones_fidelidad_original.py` - **Correcciones de estructura:** ajusta los tipos de datos, valores predeterminados, restricciones y relaciones entre tablas.
+3. `0003_anomalias_factura` - **Anomalías en facturas:** agrega el estado en_revision y los campos para registrar la puntuación y el motivo de las anomalías.
+4. `0004_en_revision_factura.py`  **Revisión de facturas:** incorpora el campo booleano en_revision para indicar si una factura requiere revisión.
+5. `0005_portal_empresas.py` – **Portal de empresas:** agrega cuentas, sesiones, auditoría y las tablas necesarias para gestionar el inventario.
+6. `0006_catalogo_ofertas.py` – **Catálogo y ofertas:** incorpora la marca, presentación y porcentaje de descuento de los productos.
+   
 Solo el Equipo 1 crea nuevas migraciones.
