@@ -19,6 +19,10 @@ Para utilizar estos archivos, se debe crear una copia llamada `.env` y configura
 | POSTGRES_DB | Nombre de la base de datos que utilizará PostgreSQL. | factura |
 | DATABASE_URL | Dirección de conexión que utiliza el backend dentro de Docker. El host es el servicio `db`. | postgresql+psycopg://factura:factura@db:5432/factura |
 | FACTURA_HMAC_KEY | Clave secreta utilizada para firmar y verificar los códigos de las facturas. | cambia_esta_clave_hmac_larga |
+| API_KEY | Clave utilizada para auntenticar las solicitudes a la api con el X-API-Key | cambia_esta_clave |
+| FACTURA_VERIFICACION_BASE_URL | Para generar los enlaces de verificacion de códigos QR en los PDF de facturas | http://localhost:8000 |
+| BACKEND_URL | Dirección base del backend | http://localhost:8000 |
+| UI_PORT | Puerto configurado para la interfaz de usuario | 8080 |
 
 ## 2. Variables del archivo backend/.env.example
 
@@ -26,11 +30,14 @@ Para utilizar estos archivos, se debe crear una copia llamada `.env` y configura
 |---|---|---|
 | DATABASE_URL | Dirección de conexión a PostgreSQL cuando el backend se ejecuta fuera de Docker. El host es `localhost`. | postgresql+psycopg://factura:factura@localhost:5432/factura |
 | FACTURA_HMAC_KEY | Clave secreta utilizada para firmar y verificar los códigos de las facturas. | cambia_esta_clave_hmac_larga |
-| FACTURA_HMAC_KEY | Clave secreta utilizada para firmar y verificar los códigos de las facturas. | cambia_esta_clave_hmac_larga |
+| API_KEY | Clave utilizada para auntenticar las solicitudes a la api con el X-API-Key | cambia_esta_clave |
+| FACTURA_VERIFICACION_BASE_URL | Para generar los enlaces de verificacion de códigos QR en los PDF de facturas | http://localhost:8000 |
 
 ## 3. Importancia de FACTURA_HMAC_KEY
 
 La variable `FACTURA_HMAC_KEY` contiene una clave secreta utilizada para los mecanismos de firma y verificación de las facturas.
+
+La variable `API_KEY` se utiliza para autenticar las solicitudes a la API mediante el encabezado HTTP X-API-Key.
 
 Cada desarrollador debe configurar su propia clave en su archivo `.env`.
 
