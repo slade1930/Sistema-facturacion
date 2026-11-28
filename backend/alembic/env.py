@@ -1,4 +1,6 @@
+import os
 from logging.config import fileConfig
+from urllib.parse import urlsplit, urlunsplit
 
 from alembic import context
 from sqlalchemy import engine_from_config, pool
@@ -8,7 +10,27 @@ from app.core.config import settings
 from app.db.base import Base
 
 config = context.config
-config.set_main_option("sqlalchemy.url", settings.DATABASE_URL)
+
+
+def _url_para_migraciones() -> str:
+    """Usa la conexión directa de Neon; el pooler es solo para la app."""
+    directa = os.getenv("DATABASE_URL_UNPOOLED")
+    if directa and directa.strip():
+        return directa.strip()
+
+    partes = urlsplit(settings.DATABASE_URL)
+    credenciales, separador, host_y_puerto = partes.netloc.rpartition("@")
+    host, puerto_sep, puerto = host_y_puerto.partition(":")
+    if host.endswith("-pooler"):
+        host = host[: -len("-pooler")]
+    host_y_puerto = host + (puerto_sep + puerto if puerto_sep else "")
+    netloc = (credenciales + separador if separador else "") + host_y_puerto
+    return urlunsplit(
+        (partes.scheme, netloc, partes.path, partes.query, partes.fragment)
+    )
+
+
+config.set_main_option("sqlalchemy.url", _url_para_migraciones())
 
 if config.config_file_name is not None:
     fileConfig(config.config_file_name)
