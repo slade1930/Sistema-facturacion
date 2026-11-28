@@ -95,14 +95,13 @@ def _archivo_temporal(tmp_path, sector, bloques):
 
 # ---------------- Archivos versionados ----------------
 @pytest.mark.parametrize("sector", SECTORES)
-def test_archivos_versionados_estan_vacios_y_son_validos(sector):
+def test_archivos_versionados_estan_completos_y_son_validos(sector):
     bloques = MODULOS[sector].BLOQUES
 
     assert set(bloques) == set(objetivos(sector))
-    for datos in bloques.values():
-        assert datos["categorias"] == []
-        assert datos["productos"] == []
     assert validar_bloques(sector, bloques) == []
+    total = sum(len(datos["productos"]) for datos in bloques.values())
+    assert 0 < total <= sum(objetivos(sector).values())
 
 
 def test_objetivos_por_bloque():

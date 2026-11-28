@@ -1,4 +1,3 @@
-
 from io import BytesIO
 from pathlib import Path
 from uuid import uuid4
@@ -6,7 +5,8 @@ from uuid import uuid4
 from PIL import Image
 
 
-# Carpeta backend/media
+# Carpeta backend/media. Hoy solo guarda logos; las imágenes de catálogo van
+# a Cloudinary y en la base se guarda la URL segura y su public_id.
 CARPETA_MEDIA = Path(__file__).resolve().parents[2] / "media"
 
 TAMANO_MAXIMO = 5 * 1024 * 1024
@@ -26,23 +26,23 @@ FORMATOS_REALES = {
 }
 
 
-def guardar_logo(
+def validar_imagen(
     contenido: bytes,
     nombre_archivo: str,
     tipo_contenido: str,
 ) -> str:
-    """
-    Guarda un logo y devuelve su ruta relativa.
-    Acepta PNG, JPG y WEBP de hasta 5 MB.
-    """
+    """Valida bytes de imagen y devuelve la extensión normalizada.
 
+    La usan el logo local y la subida a Cloudinary, para que las dos rutas
+    acepten exactamente lo mismo.
+    """
     if not contenido:
         raise ValueError("El archivo está vacío.")
 
     if len(contenido) > TAMANO_MAXIMO:
         raise ValueError("El logo no puede superar los 5 MB.")
 
-    # Gente, el nombre del usuario no se usa para guardar: nada de rutas ni "..".
+    # El nombre del usuario no se usa para guardar: nada de rutas ni "..".
     if (
         ".." in nombre_archivo
         or "\\" in nombre_archivo
@@ -73,7 +73,7 @@ def guardar_logo(
     if not valido:
         raise ValueError("El contenido no corresponde a una imagen válida.")
 
-    # Gente, la firma no basta: un PNG cortado también la trae. Pillow verify()
+    # La firma no basta: un PNG cortado también la trae. Pillow verify()
     # y una segunda lectura completa antes de escribir nada en disco.
     try:
         with Image.open(BytesIO(contenido)) as imagen:
@@ -87,13 +87,21 @@ def guardar_logo(
     if formato_real != FORMATOS_REALES[extension]:
         raise ValueError("El formato real no coincide con la extensión.")
 
-    CARPETA_MEDIA.mkdir(parents=True, exist_ok=True)
+    return extension
 
+
+def guardar_logo(
+    contenido: bytes,
+    nombre_archivo: str,
+    tipo_contenido: str,
+) -> str:
+    """Guarda un logo local y devuelve su ruta relativa."""
+    extension = validar_imagen(contenido, nombre_archivo, tipo_contenido)
+
+    CARPETA_MEDIA.mkdir(parents=True, exist_ok=True)
     nombre_nuevo = f"{uuid4().hex}.{extension}"
     ruta = CARPETA_MEDIA / nombre_nuevo
-
     ruta.write_bytes(contenido)
-
     return f"media/{nombre_nuevo}"
 
 

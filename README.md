@@ -13,13 +13,14 @@ git clone https://github.com/slade1930/Sistema-facturacion.git
 cd Sistema-facturacion
 git checkout desarrollo
 git pull
-cp .env.example .env
-docker compose up --build
+cp .env.example .env.local
+# Pedí los valores reales al líder por un canal privado y completá .env.local
+docker compose --env-file .env.local up --build
 ```
 
-La primera vez `--build` arma la imagen. Después podés usar `docker compose up -d` para dejarlo corriendo en segundo plano.
+La primera vez `--build` arma la imagen. Después podés usar `docker compose --env-file .env.local up -d` para dejarlo corriendo en segundo plano.
 
-Antes de levantar, copiá `.env.example` a `.env` y definí `API_KEY` y `FACTURA_HMAC_KEY` con tus propios valores. **Ambas son obligatorias**: si falta alguna, la app no arranca. Compose ya no pone defaults para `FACTURA_HMAC_KEY` y el valor viejo de desarrollo quedó rechazado. Reemplazá el placeholder `cambia_esta_clave`. Si querés cambiar usuarios/claves de PostgreSQL, editá los otros valores en ese mismo `.env`. El `.env` real nunca se sube a git.
+`.env.local` está en `.gitignore`: nunca se sube al repositorio. Contiene la URL de Neon y las credenciales de Cloudinary, además de `API_KEY` y `FACTURA_HMAC_KEY`, que son obligatorias. Los valores de ejemplo de `.env.example` son falsos.
 
 Para más detalle, mirá [variables de entorno](docs/despliegue/variables-de-entorno.md) y [instalación](docs/despliegue/instalacion.md).
 
@@ -34,9 +35,31 @@ curl http://localhost:8000/health
 
 Si algo falla, revisá [errores comunes](docs/despliegue/errores-comunes.md).
 
+## Base de datos y imágenes en la nube
+
+Todos trabajamos sobre la misma base de Neon y el mismo cloud de Cloudinary. Ya no hay bases locales con claves distintas.
+
+- **`DATABASE_URL`** es la URL pooler de Neon que usa la API. **`DATABASE_URL_UNPOOLED`** es opcional: Alembic la prefiere para migrar y, si falta, se deriva de `DATABASE_URL` quitando `-pooler`.
+- Las fotos de categorías y productos se suben a **Cloudinary** con `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY` y `CLOUDINARY_API_SECRET`. En la base se guardan la `secure_url` y el `public_id`, no archivos locales.
+- Los logos de configuración siguen guardándose en `backend/media/`; por eso Compose mantiene el volumen `ui_media`.
+- El servicio local `db` de Postgres quedó como opción con perfil: `docker compose --profile local-db up db`. No hace falta para trabajar.
+
+### Para cada integrante
+
+```bash
+git pull
+cp .env.example .env.local   # si todavía no lo tenés
+# Pedí los valores reales al líder por un canal privado, nunca por el repo
+cd backend && alembic upgrade head && cd ..
+python scripts/seed_categorias.py
+docker compose --env-file .env.local up --build
+```
+
+El seed es idempotente: si se corre dos veces, omite lo que ya existe y no duplica categorías ni productos. El equipo de catálogo puede seguir añadiendo datos con el admin y todos los ven al instante porque apuntamos a la misma base.
+
 ## Crear el administrador
 
-1. Definí tus propios valores en `.env`. Para la creación podés exportar `ADMIN_PASSWORD` en tu terminal; si no la definís, la CLI te la pedirá de forma interactiva. No escribas ese valor en un archivo versionado ni lo pases como argumento.
+1. Definí tus propios valores en `.env.local`. Para la creación podés exportar `ADMIN_PASSWORD` en tu terminal; si no la definís, la CLI te la pedirá de forma interactiva. No escribas ese valor en un archivo versionado ni lo pases como argumento.
 2. Con los contenedores levantados, ejecutá:
 
    ```bash
@@ -110,7 +133,8 @@ Cada equipo trabaja en su rama y trae lo nuevo con `git merge desarrollo`. Prohi
 
 - Backend: Python, FastAPI, SQLAlchemy, Alembic.
 - Interfaz: NiceGUI en `ui/` (13 rutas, cliente `httpx` server-side y 71 pruebas de UI). Swagger UI de FastAPI sigue disponible en `/docs`.
-- Base de datos: PostgreSQL.
+- Base de datos: PostgreSQL en Neon (una sola base compartida).
+- Imágenes de catálogo: Cloudinary.
 - Infraestructura: Docker, Docker Compose.
 - Pruebas: pytest.
 - PDF: Reportlab.
