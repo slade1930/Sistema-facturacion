@@ -9,7 +9,12 @@ from sqlalchemy.orm import Session
 from app.api.v1.deps import Actor, get_actor, get_db, requiere_admin, requiere_auth
 from app.models.catalogo import ClienteB2B, SectorEmpresa
 from app.models.seguridad import Cuenta, RolCuenta
-from app.schemas.admin import EmpresaDetalle, EmpresaResumen, EstadoEmpresa
+from app.schemas.admin import (
+    EmpresaDetalle,
+    EmpresaResumen,
+    EstadoEmpresa,
+    SectorEmpresaCambio,
+)
 from app.schemas.common import Pagina
 from app.services import metricas
 from app.services.auth import (
@@ -62,6 +67,46 @@ def obtener_empresa(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="Empresa no encontrada.",
         )
+    return detalle
+
+
+@router.put("/{empresa_id}/sector", response_model=EmpresaResumen)
+def cambiar_sector_empresa(
+    empresa_id: int,
+    datos: SectorEmpresaCambio,
+    request: Request,
+    db: Session = Depends(get_db),
+    actor: Actor = Depends(get_actor),
+):
+    """Corrige el sector de una empresa, incluso el `otros` automático."""
+    cliente = db.get(ClienteB2B, empresa_id)
+    if cliente is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Empresa no encontrada.",
+        )
+
+    anterior = cliente.sector.value if hasattr(cliente.sector, "value") else cliente.sector
+    try:
+        cliente.sector = datos.sector
+        registrar_auditoria(
+            db,
+            "empresa_sector_actualizado",
+            cuenta_id=actor.cuenta_id,
+            detalle=(
+                f"Empresa {cliente.nombre_empresa} (id {cliente.id}): "
+                f"{anterior or 'sin sector'} -> {datos.sector.value}"
+            )[:500],
+            ip=request.client.host if request.client else None,
+        )
+        db.commit()
+    except Exception:
+        db.rollback()
+        raise
+
+    detalle = metricas.detalle_empresa(
+        db, empresa_id, *metricas.rango(None, None)
+    )
     return detalle
 
 

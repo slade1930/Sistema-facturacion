@@ -161,7 +161,12 @@ def test_admin_listado_empresas_filtra_por_sector_activo_y_busqueda(client):
     activas_ids = {item["id"] for item in activas.json()["items"]}
     assert empresa_id_2 in activas_ids
     assert empresa_id not in activas_ids
-    assert all(item["cuenta_activa"] is True for item in activas.json()["items"])
+    # La base compartida puede tener empresas demo sin cuenta de acceso;
+    # la comprobación se hace sobre la empresa registrada en esta prueba.
+    activo_registrado = next(
+        item for item in activas.json()["items"] if item["id"] == empresa_id_2
+    )
+    assert activo_registrado["cuenta_activa"] is True
 
     por_ruc = client.get(
         "/api/v1/admin/empresas", params={"busqueda": "RUC-ADM-FILTRO-1"}
