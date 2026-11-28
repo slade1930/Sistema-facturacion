@@ -28,7 +28,8 @@ Las pruebas se encuentran dentro de `backend/tests/`, organizadas de la siguient
 - backend/tests/services/
 - backend/tests/conftest.py
 - backend/tests/api/
-- 
+- backend/tests/ml/
+  
 ### Pruebas de modelos
 
 La carpeta `models/` contiene pruebas relacionadas con los modelos y el acceso a la base de datos.
@@ -47,11 +48,17 @@ La carpeta `api/` contiene pruebas relacionadas con los endpoints y la seguridad
 
 Se verifican la autenticación mediante API Key, el estado de la API, las operaciones de creación, consulta, anulación y duplicación de facturas, el historial, el cálculo del carrito, la configuración del logotipo y la gestión y facturación de pedidos B2B.
 
+### Pruebas de ML
+
+La carpeta ml/ contiene pruebas relacionadas con el funcionamiento del módulo de aprendizaje automático y el asistente del sistema de facturación.
+
+Se verifican la estructura de los módulos de ML, las dependencias del entorno, la generación y validación de datos, la clasificación de intenciones, las consultas al catálogo de facturación, el entrenamiento y la evaluación del modelo, la generación de predicciones y el funcionamiento de la API del asistente.
+
 ### Archivo conftest.py
 
 El archivo `conftest.py` contiene configuración compartida para pytest.
 
-Agrega la carpeta `backend/` a la ruta de búsqueda de Python para que las pruebas puedan importar los módulos de la aplicación. Y registra la marca `integration`, utilizada para identificar pruebas de integración que requieren `DATABASE_URL`.
+Agrega la carpeta `backend/` a la ruta de búsqueda de Python para que las pruebas puedan importar los módulos de la aplicación. Y registra la marca `integration`, utilizada para identificar pruebas de integración que requieren `DATABASE_URL`, y establece claves de prueba para la autenticación mediante API Key y la verificación HMAC cuando estas variables no están definidas en el entorno.
 
 ## Cómo ejecutar las pruebas con Docker
 
