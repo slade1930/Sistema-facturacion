@@ -188,7 +188,7 @@ def test_admin_y_portal_comparten_la_marca_pero_no_los_enlaces():
 
     for marca in (marca_admin, marca_portal):
         assert "orq-petala" in marca
-        assert "Orquídea" in marca
+        assert "ACETATO" in marca
         assert "orq-nombre-marca" in marca
 
     navegacion_admin = menu._navegacion("/admin/panel")
@@ -226,7 +226,7 @@ def test_admin_y_portal_usan_la_misma_cabecera():
     for cabecera in (cabecera_admin, cabecera_portal):
         assert "orq-header-inner" in cabecera
         assert "orq-petala" in cabecera
-        assert "Orquídea" in cabecera
+        assert "ACETATO" in cabecera
         assert "orq-nav-escritorio" in cabecera
         assert "orq-header-acciones" in cabecera
         assert "orq-hamburguesa" in cabecera

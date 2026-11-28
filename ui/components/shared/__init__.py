@@ -17,7 +17,9 @@ SELLOS = {
 
 def sello_estado(estado: str) -> Any:
     texto, clase = SELLOS.get(estado, (estado.capitalize(), "orq-sello--neutro"))
-    return ui.html(f'<span class="orq-sello {clase}">{escape(texto)}</span>')
+    return ui.html(
+        f'<span class="orq-sello acetato-sello {clase}">{escape(texto)}</span>'
+    )
 
 
 def _decimal(valor: Any) -> Decimal:

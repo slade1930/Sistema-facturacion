@@ -248,7 +248,7 @@ async def pagina_empresas_admin() -> None:
             with ui.element("section").classes("orq-admin-bloque w-full"):
                 ui.label(
                     f"{texto(detalle.get('nombre_empresa'))} · {texto(detalle.get('ruc'))}"
-                ).classes("orq-titulo")
+                ).classes("acetato-titulo-seccion")
                 ui.label(
                     f"Sector: {_sector(detalle.get('sector'))} · "
                     f"Registro: {fecha(detalle.get('fecha_registro'))}"

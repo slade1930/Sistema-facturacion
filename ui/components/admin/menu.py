@@ -1,11 +1,11 @@
-"""Menú del administrador sobre la cabecera ORQUÍDEA compartida; etapa C2."""
+"""Menú del administrador sobre el talonario ACETATO compartido."""
 
-from hashlib import md5
-from pathlib import Path
+from html import escape
 from typing import Any
 
 from nicegui import ui
 
+from components.acetato_recursos import inyectar_admin
 from components.sesion import (
     ACCION_EMITIR,
     DIRECTAS_ADMIN,
@@ -17,14 +17,6 @@ from components.sesion import (
     nombre_negocio,
     navegacion_html,
 )
-
-CSS = Path(__file__).resolve().parents[2] / "static" / "orquidea-admin.css"
-VERSION = md5(CSS.read_bytes()).hexdigest()[:8] if CSS.exists() else "sin-version"
-ui.add_head_html(
-    f'<link rel="stylesheet" href="/static/orquidea-admin.css?v={VERSION}">',
-    shared=True,
-)
-
 
 def _activa(ruta_activa: str) -> str:
     if ruta_activa in RUTAS_ADMIN:
@@ -45,6 +37,7 @@ def _navegacion(activa: str) -> str:
 def montar_admin(titulo: str, *, ruta_activa: str = "") -> Any:
     """Misma cabecera que la cuenta de empresa, con el menú de administración."""
     activa = _activa(ruta_activa)
+    inyectar_admin()
     ui.html(
         cabecera_html(
             SECCIONES_ADMIN,
@@ -59,9 +52,12 @@ def montar_admin(titulo: str, *, ruta_activa: str = "") -> Any:
             prefijo="orq-admin",
         ),
         sanitize=False,
-    ).classes("orq-header orq-header-fijo orq-admin w-full")
+    ).classes("acetato-barra orq-header-fijo orq-admin w-full")
     with ui.element("section").classes("orq-encabezado-pagina w-full"):
-        ui.label(titulo).classes("orq-titulo")
+        ui.html(
+            f'<h1 class="orq-titulo acetato-titulo">{escape(titulo)}</h1>',
+            sanitize=False,
+        )
 
 
 __all__ = ["GRUPOS_ADMIN", "RUTAS_ADMIN", "SECCIONES_ADMIN", "montar_admin"]

@@ -345,7 +345,7 @@ async def test_panel_muestra_solo_lo_que_devuelve_el_backend(monkeypatch, sesion
 
     async with user_simulation(root=inicio.pagina_inicio) as user:
         await user.open("/")
-        await user.should_see("Orquídea")
+        await user.should_see("ACETATO")
         await user.should_see("Total facturado")
         await user.should_see("FAC-2026-0009")
         await user.should_see("Recomendaciones para tu empresa")
