@@ -16,15 +16,15 @@ BLOQUES = {
     # JAVIER — objetivo: 4 productos.
     "JAVIER": {
         "categorias": [
-            {"nombre": "Aceites y grasas", "descripcion": "Aceites y grasas comestibles de producci?n nacional."},
+            {"nombre": "Aceites y grasas", "descripcion": "Aceites y grasas comestibles de producción nacional."},
             {"nombre": "Lácteos", "descripcion": "Leche, yogurt y derivados lácteos de Panamá."},
-            {"nombre": "Huevos", "descripcion": "Huevos frescos de granjas paname?as."},
+            {"nombre": "Huevos", "descripcion": "Huevos frescos de granjas panameñas."},
         ],
         "productos": [
             {
                 "categoria": "Aceites y grasas",
                 "nombre": "Aceite vegetal panameño 1 L",
-                "descripcion_corta": "Aceite vegetal de cocina elaborado en Panamá, para freír y aderezar platos t?picos. Botella de 1 litro.",
+                "descripcion_corta": "Aceite vegetal de cocina elaborado en Panamá, para freír y aderezar platos típicos. Botella de 1 litro.",
                 "marca": "Sol de Chiriquí",
                 "presentacion": "botella de 1 L",
                 "precio_unidad": "2.45",
