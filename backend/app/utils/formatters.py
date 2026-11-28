@@ -5,6 +5,7 @@ Los montos se normalizan con Decimal + ROUND_HALF_UP a 2 decimales,
 igual que en services/totales.py.
 """
 
+import re
 from datetime import date, datetime
 from decimal import ROUND_HALF_UP, Decimal
 from typing import Union
@@ -63,3 +64,22 @@ def formato_ruc(ruc) -> str:
     if ruc is None:
         return ""
     return str(ruc).strip()
+
+
+def separar_ruc_dv(ruc) -> tuple[str, str]:
+    """Devuelve (RUC, dígito verificador) con el formato DGI `RUC-DV`."""
+    texto = formato_ruc(ruc)
+    if not texto or texto.lower() in {"n/a", "no aplica"}:
+        return "", ""
+    coincidencia = re.match(r"^(\d+)(?:-?(\d{1,2}))?$", texto)
+    if coincidencia:
+        return coincidencia.group(1), coincidencia.group(2) or ""
+    if "-" in texto:
+        base, digito = texto.rsplit("-", 1)
+        return base.strip(), digito.strip()
+    return texto, ""
+
+
+def formato_dinero(monto, moneda: str = "") -> str:
+    """Alias DGI de `formato_moneda` con el mismo redondeo HALF_UP."""
+    return formato_moneda(monto, moneda)
