@@ -6,6 +6,9 @@ import hashlib
 import hmac
 import os
 from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
+from urllib.parse import quote, urlsplit, urlunsplit
+
+from app.core.config import settings
 
 LARGO_CODIGO = 12  # factura.codigo_verificacion es String(12)
 _CENTAVO = Decimal("0.01")
@@ -67,3 +70,38 @@ def validar_codigo_verificacion(
     esperado = generar_codigo_verificacion(numero_serie, total, cliente_ruc)
     # Compara en tiempo constante para evitar revelar diferencias de forma temprana.
     return hmac.compare_digest(esperado, recibido)
+
+
+def construir_url_verificacion(
+    numero_serie: str,
+    codigo: str,
+    base_url: str | None = None,
+) -> str:
+    """URL pública de verificación; `base_url` permite inyectar settings de prueba."""
+    base = (
+        base_url
+        if base_url is not None
+        else settings.FACTURA_VERIFICACION_BASE_URL or ""
+    ).strip()
+    if not base:
+        raise RuntimeError(
+            "Falta FACTURA_VERIFICACION_BASE_URL; no se puede generar el QR de verificación."
+        )
+    partes = urlsplit(base)
+    if (
+        partes.scheme not in {"http", "https"}
+        or not partes.netloc
+        or partes.username
+        or partes.password
+        or partes.query
+        or partes.fragment
+    ):
+        raise ValueError(
+            "FACTURA_VERIFICACION_BASE_URL debe ser una URL HTTP(S) pública sin credenciales, "
+            "query ni fragmento."
+        )
+    ruta = (
+        f"{partes.path.rstrip('/')}/api/v1/verificar/"
+        f"{quote(str(numero_serie), safe='')}/{quote(str(codigo), safe='')}"
+    )
+    return urlunsplit((partes.scheme, partes.netloc, ruta, "", ""))

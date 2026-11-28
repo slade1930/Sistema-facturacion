@@ -108,6 +108,8 @@ def ticket_factura(
         campos = (
             ("Cliente", "cliente_nombre"),
             ("RUC", "cliente_ruc"),
+            ("Sucursal", "sucursal"),
+            ("Vendedor", "vendedor"),
             ("Condición", "condicion_pago"),
             ("Subtotal", "subtotal"),
             ("Descuento", "descuento_total"),
@@ -120,10 +122,23 @@ def ticket_factura(
             ("Notas", "notas"),
         )
         if compacto:
-            campos = tuple(campo for campo in campos if campo[1] in {
-                "cliente_nombre", "cliente_ruc", "condicion_pago", "subtotal",
-                "descuento_total", "itbms", "portes",
-            })
+            campos = tuple(
+                campo
+                for campo in campos
+                if campo[1]
+                in {
+                    "cliente_nombre",
+                    "cliente_ruc",
+                    "sucursal",
+                    "vendedor",
+                    "condicion_pago",
+                    "subtotal",
+                    "descuento_total",
+                    "itbms",
+                    "portes",
+                    "codigo_verificacion",
+                }
+            )
 
         with ui.column().classes("orq-ticket-datos w-full"):
             for etiqueta, campo in campos:
