@@ -155,7 +155,7 @@ Prohibido en texto visible: `NiceGUI`, `httpx`, `backend`, `API`, URLs internas,
 | `grafico` | `ui.echart` o SVG propio con la paleta de tokens; tooltip al pasar el cursor, sin colores nuevos. |
 | `ticket_documento` | Única implementación para las siete pantallas que hoy lo repiten. Troquel superior, sello y total tabular. |
 | `sello_estado` | Tinta con rotación leve; anulada tachada y gris. No es pastilla redonda. |
-| `ficha_producto` | Hoja de acetato con esquina troquelada. Marca, nombre, presentación, SKU discreto, precio y existencia solo si viene del endpoint. |
+| `ficha_producto` | Hoja de acetato con esquina troquelada. Foto del producto cuando viene en `media/...` o http(s), marca, nombre, presentación, SKU discreto, precio y existencia solo si viene del endpoint. |
 | `precio_oferta` | Precio anterior tachado, precio nuevo y etiqueta `−15 %` como precio. Nunca sello rotado. |
 | `carpeta_ofertas` | Plástico esmerilado, lomo visible, tapa que gira y hojas que salen. Escape la cierra. |
 | `tabla_datos` | Columnas con prioridad, primera fija, detalle en cajón lateral, lista apilada en móvil **con todas las acciones**. |
@@ -185,6 +185,7 @@ El peso no es uniforme: KPI arriba, tendencia y composición en la fila principa
 ```
 ┌──────────────────────────────────────────────────┐
 │ ◜ esquina troquelada                             │
+│ [ foto del producto · 132 px ]                   │
 │ DEMO CAMPO · Demo Despensa                       │
 │ Arroz integral 1 kg                              │
 │ Bolsa 1 kg · SKU SUP-...          [−15 %]        │
@@ -194,7 +195,7 @@ El peso no es uniforme: KPI arriba, tendencia y composición en la fila principa
 └──────────────────────────────────────────────────┘
 ```
 
-La marca y la categoría se leen, pero no compiten con el nombre. El descuento es una etiqueta de precio, no un sello. El vuelo al carrito termina en el contador de la barra.
+La foto se recorta con `object-fit: cover` y baja a 108 px en móvil. La marca y la categoría se leen, pero no compiten con el nombre. El descuento es una etiqueta de precio, no un sello. El vuelo al carrito termina en el contador de la barra.
 
 ### Esquema: carpeta de ofertas
 
