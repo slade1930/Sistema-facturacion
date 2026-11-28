@@ -1,0 +1,175 @@
+/* ACETATO · 1/6 · tokens.
+   Único archivo que declara valores de color, sombra y radio.
+   El resto del sistema solo consume var(--acetato-*). */
+
+@layer tokens, base, layout, componentes, pages, admin;
+
+@layer tokens {
+  :root {
+    /* Paleta obligatoria */
+    --acetato-tinta: #220A3A;
+    --acetato-violeta: #6C2BD9;
+    --acetato-violeta-hondo: #3A0088;
+    --acetato-fucsia: #D4157F;
+    --acetato-fucsia-tinta: #A30F61;
+    --acetato-lila: #F1EAFD;
+    --acetato-lila-borde: #E4D6FA;
+    --acetato-lila-hielo: #FBF8FF;
+    --acetato-petalo: #FFFFFF;
+    --acetato-fondo: #FCFAFF;
+    --acetato-ciruela: #1B0B2E;
+    --acetato-exito: #145C45;
+    --acetato-alerta: #7A4A00;
+    --acetato-error: #9C1B2E;
+    --acetato-anulada: #6B5F77;
+
+    /* Comodines cromáticos */
+    --acetato-transparente: transparent;
+    --acetato-velo: color-mix(in srgb, var(--acetato-ciruela) 14%, transparent);
+    --acetato-borde-luz-color: color-mix(in srgb, var(--acetato-violeta-hondo) 10%, transparent);
+
+    /* Tipografía local */
+    --acetato-titulos: 'Bricolage Grotesque', Georgia, serif;
+    --acetato-texto: 'Onest', system-ui, sans-serif;
+    --acetato-tamano-micro: 12px;
+    --acetato-tamano-dato: 14px;
+    --acetato-tamano-cuerpo: 16px;
+    --acetato-tamano-seccion: 20px;
+    --acetato-tamano-pagina: 32px;
+    --acetato-tamano-kpi: 44px;
+    --acetato-tamano-folio: 56px;
+
+    /* Espaciado 4 / 8 / 12 / 16 / 24 / 32 / 48 / 64 */
+    --acetato-e1: 4px;
+    --acetato-e2: 8px;
+    --acetato-e3: 12px;
+    --acetato-e4: 16px;
+    --acetato-e6: 24px;
+    --acetato-e8: 32px;
+    --acetato-e12: 48px;
+    --acetato-e16: 64px;
+
+    /* Radios jerárquicos */
+    --acetato-radio-hoja: 2px;
+    --acetato-radio-control: 10px;
+    --acetato-radio-panel: 18px;
+    --acetato-radio-pildora: 999px;
+    --acetato-radio-sello: 50%;
+
+    /* Alturas */
+    --acetato-altura-barra: 64px;
+    --acetato-altura-control: 44px;
+    --acetato-ancho-util: 1180px;
+
+    /* Vidrio: opacidad mínima fijada en la guía de diseño */
+    --acetato-vidrio-hoja: color-mix(in srgb, var(--acetato-petalo) 96%, transparent);
+    --acetato-vidrio-flotante: color-mix(in srgb, var(--acetato-petalo) 92%, transparent);
+    --acetato-vidrio-decorativo: color-mix(in srgb, var(--acetato-lila) 86%, transparent);
+    --acetato-vidrio-acceso: color-mix(in srgb, var(--acetato-ciruela) 88%, transparent);
+    --acetato-desenfoque: blur(12px);
+    --acetato-resplandor-acceso: radial-gradient(circle at 70% 18%, color-mix(in srgb, var(--acetato-fucsia) 30%, transparent), transparent 62%);
+    --acetato-haz-acceso: linear-gradient(115deg, transparent 34%, color-mix(in srgb, var(--acetato-petalo) 22%, transparent) 50%, transparent 66%);
+
+    /* Bordes */
+    --acetato-borde: 1px solid var(--acetato-lila-borde);
+    --acetato-borde-luz: 1px solid var(--acetato-borde-luz-color);
+    --acetato-borde-fuerte: 2px solid var(--acetato-tinta);
+
+    /* Sombras con intención */
+    --acetato-sombra-hoja: 0 1px 0 var(--acetato-lila-borde), 0 10px 28px color-mix(in srgb, var(--acetato-tinta) 8%, transparent);
+    --acetato-sombra-flotante: 0 12px 32px color-mix(in srgb, var(--acetato-tinta) 16%, transparent);
+    --acetato-sombra-sello: 0 0 0 4px var(--acetato-petalo), 0 10px 24px color-mix(in srgb, var(--acetato-tinta) 18%, transparent);
+    --acetato-sombra-carpeta: 0 18px 40px color-mix(in srgb, var(--acetato-tinta) 20%, transparent);
+    --acetato-sombra-control: 0 1px 0 var(--acetato-lila-borde);
+    --acetato-sombra-fila-activa: inset 3px 0 0 var(--acetato-fucsia);
+
+    /* Grilla de líneas: la cabecera y el cuerpo comparten la misma variable */
+    --acetato-columnas-linea: minmax(180px, 2fr) repeat(4, minmax(90px, 1fr)) 44px;
+    --acetato-columnas-linea-carrito: minmax(160px, 2fr) minmax(140px, 1fr) minmax(110px, 1fr) 90px 90px 44px;
+
+    /* Movimiento: exclusivamente transform y opacity */
+    --acetato-movimiento: 220ms cubic-bezier(.2, .8, .2, 1);
+    --acetato-movimiento-corto: 140ms ease-out;
+
+    /* Alias legacy: estilos inline y plantillas siguen usando --orq-* */
+    --orq-tinta: var(--acetato-tinta);
+    --orq-violeta: var(--acetato-violeta);
+    --orq-violeta-hondo: var(--acetato-violeta-hondo);
+    --orq-fucsia: var(--acetato-fucsia);
+    --orq-fucsia-tinta: var(--acetato-fucsia-tinta);
+    --orq-lila: var(--acetato-lila);
+    --orq-lila-borde: var(--acetato-lila-borde);
+    --orq-lila-hielo: var(--acetato-lila-hielo);
+    --orq-petalo: var(--acetato-petalo);
+    --orq-fondo: var(--acetato-fondo);
+    --orq-ciruela: var(--acetato-ciruela);
+    --orq-exito: var(--acetato-exito);
+    --orq-alerta: var(--acetato-alerta);
+    --orq-error: var(--acetato-error);
+    --orq-anulada: var(--acetato-anulada);
+    --orq-titulos: var(--acetato-titulos);
+    --orq-texto: var(--acetato-texto);
+    --orq-e1: var(--acetato-e1);
+    --orq-e2: var(--acetato-e2);
+    --orq-e3: var(--acetato-e3);
+    --orq-e4: var(--acetato-e4);
+    --orq-e6: var(--acetato-e6);
+    --orq-e8: var(--acetato-e8);
+    --orq-e12: var(--acetato-e12);
+    --orq-e16: var(--acetato-e16);
+    --orq-radio-hoja: var(--acetato-radio-hoja);
+    --orq-radio-control: var(--acetato-radio-control);
+    --orq-radio-panel: var(--acetato-radio-panel);
+    --orq-radio-pildora: var(--acetato-radio-pildora);
+    --orq-radio-sello: var(--acetato-radio-sello);
+    --orq-altura-header: var(--acetato-altura-barra);
+    --orq-sombra-hoja: var(--acetato-sombra-hoja);
+    --orq-sombra-flotante: var(--acetato-sombra-flotante);
+    --orq-sombra-sello: var(--acetato-sombra-sello);
+    --orq-sombra-carpeta: var(--acetato-sombra-carpeta);
+  }
+
+  @media (max-width: 1100px) {
+    :root {
+      --acetato-columnas-linea: minmax(140px, 2fr) repeat(2, minmax(90px, 1fr)) 44px;
+      --acetato-columnas-linea-carrito: minmax(140px, 2fr) minmax(110px, 1fr) 90px 44px;
+    }
+  }
+
+  @media (max-width: 900px) {
+    :root {
+      --acetato-columnas-linea: minmax(0, 1fr);
+      --acetato-columnas-linea-carrito: minmax(0, 1fr);
+    }
+  }
+
+  /* Transparencia reducida y contraste alto: superficies sólidas, bordes de 2 px */
+  @media (prefers-reduced-transparency: reduce) {
+    :root {
+      --acetato-vidrio-hoja: var(--acetato-petalo);
+      --acetato-vidrio-flotante: var(--acetato-petalo);
+      --acetato-vidrio-decorativo: var(--acetato-lila);
+      --acetato-vidrio-acceso: var(--acetato-ciruela);
+      --acetato-desenfoque: none;
+      --acetato-borde: 2px solid var(--acetato-tinta);
+      --acetato-borde-luz: 2px solid var(--acetato-violeta-hondo);
+      --acetato-resplandor-acceso: var(--acetato-transparente);
+      --acetato-haz-acceso: var(--acetato-transparente);
+    }
+  }
+
+  @media (prefers-contrast: more) {
+    :root {
+      --acetato-vidrio-hoja: var(--acetato-petalo);
+      --acetato-vidrio-flotante: var(--acetato-petalo);
+      --acetato-vidrio-decorativo: var(--acetato-lila);
+      --acetato-vidrio-acceso: var(--acetato-ciruela);
+      --acetato-desenfoque: none;
+      --acetato-borde: 2px solid var(--acetato-tinta);
+      --acetato-borde-luz: 2px solid var(--acetato-violeta-hondo);
+      --acetato-velo: var(--acetato-transparente);
+      --acetato-resplandor-acceso: var(--acetato-transparente);
+      --acetato-haz-acceso: var(--acetato-transparente);
+    }
+  }
+}

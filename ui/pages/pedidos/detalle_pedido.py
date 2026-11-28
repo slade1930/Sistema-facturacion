@@ -2,14 +2,10 @@ from typing import Any
 
 from nicegui import app, ui
 
+from components.acetato import ticket_documento
 from components.forms import boton_enlace, mostrar_error
 from components.layout import montar_layout
-from components.shared import (
-    estado_vacio,
-    sello_estado,
-    tabla_orquidea,
-    total_animado,
-)
+from components.shared import estado_vacio
 from state.cliente_api import ClienteApi, ErrorApi
 from state.sesion import conectar_storage
 
@@ -114,52 +110,29 @@ async def pagina_detalle_pedido(pedido_id: int | None = None) -> None:
         ]
 
         with contenido:
-            with ui.element("section").classes("orq-ticket w-full"):
-                with ui.row().classes("orq-ticket-cabecera w-full"):
-                    with ui.column().classes("gap-0"):
-                        ui.label(f"Pedido #{_valor(pedido, 'id')}").classes(
-                            "orq-ticket-folio"
-                        )
-                        ui.label("Detalle del pedido").classes("orq-ticket-fecha")
-                    sello_estado(_valor(pedido, "estado"))
-
-                with ui.column().classes("orq-ticket-datos w-full"):
-                    campos = (
-                        ("Cliente", "cliente_id"),
-                        ("Estado", "estado"),
-                        ("Creado", "fecha_creacion"),
-                        ("Actualizado", "fecha_actualizacion"),
-                    )
-                    for etiqueta, clave in campos:
-                        valor = _valor(pedido, clave)
-                        if not valor:
-                            continue
-                        with ui.element("div").classes("orq-dato"):
-                            ui.label(etiqueta).classes("orq-dato-etiqueta")
-                            ui.label(valor).classes("orq-dato-valor")
-
-                    notas = _valor(pedido, "notas")
-                    if notas:
-                        with ui.element("div").classes("orq-dato"):
-                            ui.label("Notas").classes("orq-dato-etiqueta")
-                            ui.label(notas).classes("orq-dato-valor")
-
-                with ui.column().classes("orq-ticket-totales"):
-                    total_animado(
-                        _valor(pedido, "total_estimado"),
-                        etiqueta="Total estimado",
-                    )
-
-            if filas:
-                tabla_orquidea(
-                    list(COLUMNAS_LINEAS),
-                    filas,
-                    row_key="orden",
-                    titulo="Líneas del pedido",
+            campos = [
+                (etiqueta, _valor(pedido, clave))
+                for etiqueta, clave in (
+                    ("Cliente", "cliente_id"),
+                    ("Estado", "estado"),
+                    ("Creado", "fecha_creacion"),
+                    ("Actualizado", "fecha_actualizacion"),
+                    ("Notas", "notas"),
                 )
-            else:
-                with ui.column().classes("w-full mt-4"):
-                    estado_vacio("Este pedido todavía no tiene líneas.")
+            ]
+            ticket_documento(
+                folio=f"Pedido #{_valor(pedido, 'id')}",
+                fecha="Detalle del pedido",
+                estado=_valor(pedido, "estado"),
+                campos=tuple(campos),
+                total=_valor(pedido, "total_estimado"),
+                etiqueta_total="Total estimado",
+                filas_lineas=filas,
+                columnas_lineas=list(COLUMNAS_LINEAS),
+                titulo_lineas="Líneas del pedido",
+            )
+            if not filas:
+                estado_vacio("Este pedido todavía no tiene líneas.")
 
             with ui.row().classes("orq-barra-acciones w-full"):
                 boton_enlace(

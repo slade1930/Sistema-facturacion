@@ -1,3 +1,5 @@
+import logging
+import re
 from contextlib import contextmanager
 from typing import Any, Callable, Iterator
 
@@ -24,6 +26,34 @@ MENSAJES_AMIGABLES = {
     "none is not an allowed value": "elige una opción",
     "value is not a valid decimal": "usa un número válido",
 }
+
+REGISTRO = logging.getLogger("ui.seguridad")
+
+MENSAJES_ESTADO = {
+    400: ("No se pudo guardar", "Revisa los datos y vuelve a intentarlo."),
+    401: ("Necesitas iniciar sesión", "Entra con tu empresa y tu contraseña."),
+    403: ("No tienes permiso para esta acción", "Pide acceso a quien administra tu empresa."),
+    404: ("No encontramos lo que buscas", "Comprueba el dato y vuelve a intentarlo."),
+    409: ("Ese dato ya está en uso", "Cambia el valor e inténtalo de nuevo."),
+    422: ("Revisa los datos del formulario", "Corrige lo indicado y vuelve a enviarlo."),
+    500: ("No se pudo completar la acción", "Intenta de nuevo en unos momentos."),
+}
+
+MENSAJES_CODIGO = {
+    "UNAUTHORIZED": MENSAJES_ESTADO[401],
+    "FORBIDDEN": MENSAJES_ESTADO[403],
+    "NOT_FOUND": MENSAJES_ESTADO[404],
+    "CONFLICT": MENSAJES_ESTADO[409],
+    "VALIDATION_ERROR": MENSAJES_ESTADO[422],
+}
+
+TECNICO = re.compile(
+    r"(?i)(traceback|exception|httpx|nicegui|backend|\bapi\b|endpoint|"
+    r"/api/|https?://|\{|\}|\[|\]|\bnull\b|\btrue\b|\bfalse\b|\berror\b|"
+    r"\bfailed\b|\binternal\b|\bsqlalchemy\b|\bpsql\b|\bjson\b|\bnone\b)"
+)
+
+DETALLE_SEGURO = re.compile(r"^[A-ZÁÉÍÓÚÑ][^<>{}[\]\\|]{1,110}[.!?]?$")
 
 
 def boton_orquidea(
@@ -110,30 +140,51 @@ def texto_amigable(mensaje: str) -> str:
     for original, traduccion in MENSAJES_AMIGABLES.items():
         if texto.startswith(original):
             return traduccion
-    if not texto or texto[0].islower():
+    if not texto or TECNICO.search(texto) or texto[0].islower():
         return "revisa este dato"
     return texto
 
 
+def _detalle_seguro(detalle: str) -> bool:
+    """Solo se muestra al usuario un mensaje ya redactado para él."""
+    texto = detalle.strip()
+    return bool(DETALLE_SEGURO.fullmatch(texto) and not TECNICO.search(texto))
+
+
 def mostrar_error(contenedor: Any, error: Exception) -> None:
     """Explica el fallo sin mostrar códigos, rutas ni mensajes técnicos."""
-    with contenedor:
-        if not isinstance(error, ErrorApi):
+    if not isinstance(error, ErrorApi):
+        REGISTRO.warning("Fallo inesperado al atender la interfaz: %s", type(error).__name__)
+        with contenedor:
             mensaje_error("No se pudo completar la acción. Intenta de nuevo.")
-            return
-        mensaje_error(error.detail)
+        return
+
+    # El detalle técnico se queda en el log del servidor, nunca en la pantalla.
+    REGISTRO.warning(
+        "Fallo de la operación: código=%s estado=%s detalle=%s",
+        error.code,
+        error.status_code,
+        error.detail,
+    )
+    titulo, como_seguir = MENSAJES_CODIGO.get(
+        str(error.code).upper(), MENSAJES_ESTADO.get(error.status_code, MENSAJES_ESTADO[500])
+    )
+    with contenedor:
+        if _detalle_seguro(error.detail):
+            mensaje_error(error.detail)
+        else:
+            mensaje_error(f"{titulo}. {como_seguir}")
         for detalle in error.errors:
-            ubicacion = ""
-            if isinstance(detalle, dict):
-                partes = detalle.get("loc") or []
-                if partes:
-                    clave = str(partes[-1])
-                    ubicacion = CAMPOS_AMIGABLES.get(clave, clave.replace("_", " "))
-                mensaje = str(detalle.get("msg") or "").strip()
-                texto = texto_amigable(mensaje)
-                mensaje_error(f"{ubicacion}: {texto}." if ubicacion else f"{texto}.")
-            else:
+            if not isinstance(detalle, dict):
                 mensaje_error("Revisa los datos e intenta de nuevo.")
+                continue
+            partes = detalle.get("loc") or []
+            ubicacion = ""
+            if partes:
+                clave = str(partes[-1])
+                ubicacion = CAMPOS_AMIGABLES.get(clave, clave.replace("_", " "))
+            texto = texto_amigable(str(detalle.get("msg") or ""))
+            mensaje_error(f"{ubicacion}: {texto}." if ubicacion else f"{texto}.")
 
 
 def notificar(mensaje: str, tipo: str = "positive") -> None:

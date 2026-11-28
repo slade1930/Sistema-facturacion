@@ -27,6 +27,7 @@ async def pagina_factura_detalle_empresa(factura_id: int | None = None) -> None:
     if not auth.exigir_sesion():
         return
     montar_portal("Detalle de mi factura", ruta_activa="/portal/facturas")
+    api = auth.cliente_portal()
 
     mensajes = ui.column().classes("w-full")
     resultado = ui.column().classes("w-full")
@@ -46,21 +47,22 @@ async def pagina_factura_detalle_empresa(factura_id: int | None = None) -> None:
         mensajes.clear()
         try:
             contenido = await asyncio.to_thread(
-                descargar_pdf, auth.cliente_portal(), int(factura["id"])
+                descargar_pdf, api, int(factura["id"])
             )
         except ErrorApi as error:
             mostrar_error(mensajes, error)
             return
-        ui.download(
-            contenido,
-            f"factura-{factura.get('numero_serie') or factura['id']}.pdf",
-            media_type="application/pdf",
-        )
+        with mensajes:
+            ui.download(
+                contenido,
+                f"factura-{factura.get('numero_serie') or factura['id']}.pdf",
+                media_type="application/pdf",
+            )
 
     async def cargar() -> None:
         mensajes.clear()
         try:
-            factura = await asyncio.to_thread(obtener, auth.cliente_portal(), factura_id)
+            factura = await asyncio.to_thread(obtener, api, factura_id)
         except ErrorApi as error:
             resultado.clear()
             mostrar_error(mensajes, error)

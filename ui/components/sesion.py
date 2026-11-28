@@ -1,9 +1,7 @@
-"""Cabecera única ORQUÍDEA: mismo diseño para todas las cuentas, menús por rol."""
+"""Cabecera única ACETATO: un talonario flotante, un dock y un índice."""
 
 from functools import lru_cache
-from hashlib import md5
 from html import escape
-from pathlib import Path
 from typing import Any
 
 from nicegui import ui
@@ -11,42 +9,36 @@ from nicegui import ui
 from state.cliente_api import ClienteApi
 
 MARCA = """
-<svg viewBox="0 0 48 48" role="img" aria-label="Orquídea">
+<svg viewBox="0 0 48 48" role="img" aria-label="Pétalo">
   <path d="M24 42C24 31 14 27 10 19 6 11 13 5 24 13 35 5 42 11 38 19 34 27 24 31 24 42Z"
-        fill="none" stroke="#220A3A" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
-  <path d="M24 42V20m0 8-9-6m9 6 9-6" fill="none" stroke="#D4157F" stroke-width="2" stroke-linecap="round"/>
+        fill="none" stroke="var(--acetato-tinta)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M24 42V20m0 8-9-6m9 6 9-6" fill="none" stroke="var(--acetato-fucsia)" stroke-width="2" stroke-linecap="round"/>
 </svg>
 """
 
 SECCIONES_NEGOCIO = (
     (
-        "Facturación",
+        "Operación",
         (
             ("Talonario", "/facturacion/nueva"),
             ("Emitidas", "/facturacion/historial"),
+            ("Por facturar", "/pedidos/por-facturar"),
+            ("Nuevo pedido", "/pedidos/formulario"),
         ),
     ),
     (
-        "Catálogo",
+        "Catálogo e inventario",
         (
             ("Productos", "/catalogo"),
             ("Carrito", "/carrito"),
         ),
     ),
     (
-        "Pedidos",
-        (
-            ("Por facturar", "/pedidos/por-facturar"),
-            ("Nuevo pedido", "/pedidos/formulario"),
-        ),
-    ),
-    (
         "Consultar",
-        (("Verificación", "/verificar"),),
-    ),
-    (
-        "Negocio",
-        (("Datos del negocio", "/configuracion"),),
+        (
+            ("Verificación", "/verificar"),
+            ("Datos del negocio", "/configuracion"),
+        ),
     ),
 )
 
@@ -120,24 +112,20 @@ RUTA_SECCION_NEGOCIO = {
 }
 RUTA_SECCION_NEGOCIO.update(
     {
-        "/facturacion/detalle": "Facturación",
-        "/pedidos/detalle": "Pedidos",
-        "/pedidos/convertir-a-factura": "Pedidos",
-        "/pedidos/exitoso": "Pedidos",
+        "/facturacion/detalle": "Operación",
+        "/pedidos/detalle": "Operación",
+        "/pedidos/convertir-a-factura": "Operación",
+        "/pedidos/exitoso": "Operación",
     }
 )
 
 ACCION_EMITIR = (
     '<a class="orq-boton orq-boton--primario orq-accion-emitir" '
-    'href="/facturacion/nueva">'
-    '<span class="orq-accion-completa">Emitir factura</span>'
-    '<span class="orq-accion-corta">Emitir</span></a>'
+    'href="/facturacion/nueva">Emitir factura</a>'
 )
 ACCION_PEDIDO = (
     '<a class="orq-boton orq-boton--primario orq-accion-emitir" '
-    'href="/portal/catalogo">'
-    '<span class="orq-accion-completa">Hacer pedido</span>'
-    '<span class="orq-accion-corta">Pedir</span></a>'
+    'href="/portal/catalogo">Hacer pedido</a>'
 )
 
 
@@ -187,21 +175,17 @@ def ruta_seccion(secciones: Any, activa: str) -> str:
 
 
 def petalo() -> str:
-    """El logotipo de siempre, sin depender de los datos del negocio."""
+    """El pétalo de siempre, con los colores tomados de los tokens."""
     return f'<span class="orq-petala">{MARCA}</span>'
 
 
 def marca(href: str = "/", etiqueta: str = "Ir al inicio", nombre: str = "") -> str:
-    """Bloque de marca con el petalo, el nombre y, si aporta, la cuenta activa."""
-    negocio = (
-        f'<span class="orq-negocio">{escape(nombre)}</span>' if nombre.strip() else ""
-    )
+    """Bloque de marca. La empresa se muestra en el menú de usuario."""
     return (
-        f'<a class="orq-marca" href="{escape(href, quote=True)}" '
+        f'<a class="orq-marca acetato-marca" href="{escape(href, quote=True)}" '
         f'aria-label="{escape(etiqueta, quote=True)}">'
         f"{petalo()}"
-        '<span class="orq-nombre-marca">Orquídea</span>'
-        f"{negocio}</a>"
+        '<span class="orq-nombre-marca">ACETATO</span></a>'
     )
 
 
@@ -213,11 +197,47 @@ def destino_sesion(respuesta: dict[str, Any]) -> str:
 
 
 def _contador_carrito() -> str:
-    return '<span class="orq-contador-carrito" data-orq-contador aria-label="Productos en el carrito"></span>'
+    return (
+        '<span class="orq-contador-carrito acetato-contador" data-orq-contador '
+        'aria-label="Productos en el carrito"></span>'
+    )
 
 
 def _identificador(prefijo: str, seccion: str) -> str:
     return prefijo + "-" + seccion.lower().replace("ó", "o").replace(" ", "-")
+
+
+def _enlaces_de(secciones: Any, nombres: tuple[str, ...]) -> tuple[tuple[str, str], ...]:
+    return tuple(
+        enlace
+        for seccion, enlaces in secciones
+        if seccion in nombres
+        for enlace in enlaces
+    )
+
+
+def _grupos_visibles(
+    secciones: Any, directas: Any = ()
+) -> tuple[tuple[str, tuple[tuple[str, str], ...], bool, bool], ...]:
+    """(etiqueta, enlaces, es_directo, es_secundario) para el talonario."""
+    if tuple(secciones) == SECCIONES_ADMIN:
+        return (
+            ("Panel", _enlaces_de(secciones, ("Panel",)), True, False),
+            ("Operación", _enlaces_de(secciones, ("Facturación", "Pedidos", "Negocio")), False, False),
+            ("Catálogo e inventario", _enlaces_de(secciones, ("Catálogo", "Inventario")), False, False),
+            ("Empresas", _enlaces_de(secciones, ("Empresas",)), True, False),
+            ("Auditoría", _enlaces_de(secciones, ("Consultar",)), False, True),
+        )
+    if tuple(secciones) == SECCIONES_PORTAL:
+        enlaces = tuple(enlace for _, Grupo in secciones for enlace in Grupo)
+        return tuple(
+            (texto, ((texto, enlace),), True, texto == "Mi cuenta")
+            for texto, enlace in enlaces
+        )
+    return tuple(
+        (seccion, enlaces, seccion in directas, False)
+        for seccion, enlaces in secciones
+    )
 
 
 def navegacion_html(
@@ -229,23 +249,26 @@ def navegacion_html(
     contador: Any = (),
 ) -> str:
     partes = []
-    for seccion, enlaces in secciones:
-        if seccion in directas:
+    for seccion, enlaces, es_directa, es_secundaria in _grupos_visibles(
+        secciones, directas
+    ):
+        secundaria = " acetato-pestana--secundaria" if es_secundaria else ""
+        if es_directa and len(enlaces) == 1:
             texto, ruta = enlaces[0]
             es_activa = ruta == activa
-            clases = "orq-menu-boton orq-admin-enlace"
+            clases = "orq-menu-boton orq-admin-enlace acetato-pestana" + secundaria
             if es_activa:
-                clases += " orq-activo"
+                clases += " orq-activo --activa"
             partes.append(
                 f'<a class="{clases}" href="{escape(ruta, quote=True)}" '
                 f'aria-current="{"page" if es_activa else "false"}">'
-                f"{escape(texto)}</a>"
+                f"{escape(texto)}{_contador_carrito() if ruta in contador else ''}</a>"
             )
             continue
 
-        clases_boton = "orq-menu-boton"
+        clases_boton = "orq-menu-boton acetato-pestana" + secundaria
         if ruta_seccion(((seccion, enlaces),), activa):
-            clases_boton += " orq-activo"
+            clases_boton += " orq-activo --activa"
         identificador = _identificador(prefijo, seccion)
         submenus = []
         for texto, ruta in enlaces:
@@ -258,12 +281,11 @@ def navegacion_html(
                 f"{escape(texto)}{extra}</a>"
             )
         partes.append(
-            f'<div class="orq-grupo">'
+            f'<div class="orq-grupo acetato-grupo">'
             f'<button type="button" class="{clases_boton}" aria-haspopup="true" '
             f'aria-expanded="false" aria-controls="{escape(identificador, quote=True)}">'
-            f"{escape(seccion)}"
-            f'<span class="orq-flecha" aria-hidden="true">⌄</span></button>'
-            f'<div class="orq-submenu" id="{escape(identificador, quote=True)}" hidden>'
+            f"{escape(seccion)}</button>"
+            f'<div class="orq-submenu acetato-submenu" id="{escape(identificador, quote=True)}" hidden>'
             f"{''.join(submenus)}</div></div>"
         )
     return "".join(partes)
@@ -287,6 +309,111 @@ def enlaces_moviles_html(
     return "".join(partes)
 
 
+def _mas_html(
+    secciones: Any, activa: str, contador: Any = (), *, prefijo: str = "orq-seccion"
+) -> str:
+    secundarios = [
+        (texto, ruta, seccion)
+        for seccion, enlaces, _, es_secundaria in _grupos_visibles(secciones)
+        if es_secundaria
+        for texto, ruta in enlaces
+    ]
+    if not secundarios:
+        return ""
+    identificador = prefijo + "-mas-lamina"
+    entradas = "".join(
+        f'<a href="{escape(ruta, quote=True)}">'
+        f"{escape(texto)}{_contador_carrito() if ruta in contador else ''}</a>"
+        for texto, ruta, _ in secundarios
+    )
+    return (
+        '<div class="acetato-mas">'
+        '<button type="button" class="acetato-pestana acetato-pestana--secundaria" '
+        f'aria-expanded="false" aria-controls="{escape(identificador, quote=True)}" '
+        'aria-label="Más secciones">Más</button>'
+        f'<div class="acetato-mas-lamina" id="{escape(identificador, quote=True)}" hidden>'
+        f"{entradas}</div></div>"
+    )
+
+
+def _dock_html(secciones: Any, activa: str, contador: Any = ()) -> str:
+    if tuple(secciones) == SECCIONES_PORTAL:
+        fijas = (("Inicio", "/portal/inicio"), ("Catálogo", "/portal/catalogo"),
+                 ("Carrito", "/portal/carrito"), ("Pedidos", "/portal/pedidos"))
+        extras = (("Facturas", "/portal/facturas"), ("Mi cuenta", "/portal/mi-cuenta"))
+    elif tuple(secciones) == SECCIONES_ADMIN:
+        fijas = (("Panel", "/admin/panel"), ("Catálogo", "/admin/catalogo"),
+                 ("Pedidos", "/admin/pedidos"), ("Empresas", "/admin/empresas"))
+        extras = (("Por facturar", "/admin/pedidos/por-facturar"),
+                  ("Inventario", "/admin/inventario"),
+                  ("Auditoría", "/admin/auditoria"),
+                  ("Configuración", "/configuracion"))
+    else:
+        fijas = (("Inicio", "/"), ("Catálogo", "/catalogo"),
+                 ("Carrito", "/carrito"), ("Pedidos", "/pedidos/formulario"))
+        extras = (("Emitir factura", "/facturacion/nueva"),
+                  ("Verificación", "/verificar"),
+                  ("Datos del negocio", "/configuracion"))
+
+    def opcion(texto: str, ruta: str) -> str:
+        es_activa = ruta == activa
+        clase = "acetato-dock-opcion" + (" --activa" if es_activa else "")
+        actual = ' aria-current="page"' if es_activa else ""
+        extra = _contador_carrito() if ruta in contador else ""
+        return (
+            f'<a class="{clase}" href="{escape(ruta, quote=True)}"{actual}>'
+            f"<span>{escape(texto)}</span>{extra}</a>"
+        )
+
+    entradas = "".join(opcion(texto, ruta) for texto, ruta in fijas)
+    lamina = "".join(opcion(texto, ruta) for texto, ruta in extras)
+    entradas += (
+        '<button type="button" class="acetato-dock-opcion acetato-dock-mas" '
+        'aria-expanded="false" aria-controls="acetato-dock-mas-panel" '
+        'aria-label="Más secciones"><span>Más</span></button>'
+        '<div class="acetato-dock-mas-lamina" id="acetato-dock-mas-panel" hidden>'
+        f"{lamina}</div>"
+        '<span class="acetato-dock-faja acetato-faja" aria-hidden="true"></span>'
+    )
+    return entradas
+
+
+def _indice_html(secciones: Any, *, nombre: str = "") -> str:
+    entradas = []
+    for seccion, enlaces in secciones:
+        for texto, ruta in enlaces:
+            entradas.append(
+                f'<a class="acetato-indice-opcion" href="{escape(ruta, quote=True)}">'
+                f"<span>{escape(texto)}</span><small>{escape(seccion)}</small></a>"
+            )
+    if nombre:
+        entradas.append(
+            '<a class="acetato-indice-opcion" href="/portal/mi-cuenta">'
+            f"<span>Mi cuenta</span><small>{escape(nombre)}</small></a>"
+        )
+    return (
+        '<div class="acetato-indice" data-acetato-indice role="dialog" '
+        'aria-label="Índice de secciones">'
+        '<input class="acetato-indice-entrada" type="search" '
+        'placeholder="Busca una sección" aria-label="Busca una sección">'
+        f"{''.join(entradas)}</div>"
+    )
+
+
+def _usuario_html(nombre: str, *, administrador: bool = False) -> str:
+    if not nombre.strip():
+        return ""
+    destino = "/admin/panel" if administrador else "/portal/mi-cuenta"
+    etiqueta = "Panel" if administrador else "Mi cuenta"
+    return (
+        '<div class="acetato-usuario">'
+        '<button type="button" class="acetato-usuario-boton" aria-expanded="false" '
+        f'aria-label="Menú de {escape(nombre, quote=True)}">{escape(nombre)}</button>'
+        '<div class="acetato-usuario-lamina" hidden>'
+        f'<a href="{destino}">{etiqueta}</a></div></div>'
+    )
+
+
 def cabecera_html(
     secciones: Any,
     activa: str,
@@ -301,40 +428,42 @@ def cabecera_html(
     contador: Any = (),
     prefijo: str = "orq-seccion",
 ) -> str:
-    """Un solo encabezado: cambian los enlaces, no el diseño."""
+    """Un solo talonario flotante; el dock y el índice son sus otras vistas."""
     return (
-        '<div class="orq-header-inner">'
+        '<div class="orq-header-inner acetato-barra-inner">'
         + marca(href, etiqueta, nombre)
-        + f'<nav class="orq-nav-escritorio" aria-label="{escape(aria_nav, quote=True)}">'
+        + f'<nav class="orq-nav-escritorio acetato-pestanas" aria-label="{escape(aria_nav, quote=True)}">'
         + navegacion_html(
             secciones, activa, prefijo=prefijo, directas=directas, contador=contador
         )
         + "</nav>"
-        '<div class="orq-header-acciones">'
+        + _mas_html(secciones, activa, contador, prefijo=prefijo)
+        + '<div class="orq-header-acciones acetato-acciones">'
         + accion
+        + '<button type="button" class="acetato-indice-boton" '
+        'data-acetato-indice-abrir aria-expanded="false" '
+        'aria-label="Abrir el índice">Índice <kbd>Ctrl K</kbd></button>'
+        + _usuario_html(nombre, administrador=href.startswith("/admin"))
         + '<button type="button" class="orq-hamburguesa" aria-expanded="false" '
-        'aria-controls="orq-cajon" aria-label="Abrir menú">'
+        'aria-controls="orq-cajon" aria-label="Abrir menú" hidden>'
         '<span aria-hidden="true">☰</span></button>'
-        "</div></div>"
-        f'<nav class="orq-cajon" id="orq-cajon" hidden aria-label="{escape(aria_cajon, quote=True)}">'
+        + "</div></div>"
+        + f'<nav class="orq-cajon" id="orq-cajon" hidden aria-label="{escape(aria_cajon, quote=True)}">'
         + enlaces_moviles_html(secciones, activa, contador=contador)
         + "</nav>"
+        + f'<nav class="acetato-dock" aria-label="{escape(aria_nav, quote=True)}">'
+        + _dock_html(secciones, activa, contador)
+        + "</nav>"
+        + _indice_html(secciones, nombre=nombre)
     )
 
 
 def cabecera_publica() -> None:
-    """Cabecera de acceso sin nav de negocio: no hay sesión todavía."""
+    """Marca mínima para las vistas sin sesión."""
     ui.html(
-        '<div class="orq-header-inner">' f"{marca()}</div>", sanitize=False
-    ).classes("orq-header orq-header-fijo w-full")
-
-
-CSS_HEADER = Path(__file__).resolve().parents[1] / "static" / "orquidea.css"
-VERSION = md5(CSS_HEADER.read_bytes()).hexdigest()[:8] if CSS_HEADER.exists() else ""
-ui.add_head_html(
-    f'<link rel="stylesheet" href="/static/orquidea.css?v={VERSION}">',
-    shared=True,
-)
+        '<div class="orq-header-inner acetato-barra-inner">' f"{marca()}</div>",
+        sanitize=False,
+    ).classes("acetato-barra orq-header-fijo w-full")
 
 
 __all__ = [

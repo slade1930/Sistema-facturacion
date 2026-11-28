@@ -6,6 +6,7 @@ import httpx
 from nicegui import ui
 
 from components.admin.seguridad import conectar_sesion, exigir_admin
+from components.acetato_recursos import color_token
 from components.forms import (
     barra_acciones,
     boton_orquidea,
@@ -333,7 +334,9 @@ async def pagina_configuracion() -> None:
             with seccion_formulario("Apariencia", "Tonos suaves para el documento."):
                 for clave in ("color_principal", "color_barra_factura", "color_tabla"):
                     campo_edituable(
-                        clave, _etiquetas()[clave], placeholder="#3A0088"
+                        clave,
+                        _etiquetas()[clave],
+                        placeholder=color_token("violeta-hondo"),
                     )
 
             with seccion_formulario(

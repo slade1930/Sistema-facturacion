@@ -20,6 +20,21 @@ def _valor(fila: dict[str, Any], columna: dict[str, Any]) -> str:
     return texto(dato)
 
 
+def _hacer_desplazable_teclado(tabla: Any) -> None:
+    """La región con desplazamiento horizontal debe ser alcanzable por teclado."""
+    try:
+        ui.run_javascript(
+            "let intentos = 0;"
+            "const espera = setInterval(() => {"
+            "const regiones = document.querySelectorAll('.q-table__middle:not([tabindex])');"
+            "regiones.forEach((region) => region.setAttribute('tabindex', '0'));"
+            "if (regiones.length || ++intentos > 50) clearInterval(espera);"
+            "}, 100)"
+        )
+    except Exception:
+        pass
+
+
 def tabla_admin(
     columnas: list[dict[str, Any]],
     filas: list[dict[str, Any]],
@@ -53,6 +68,7 @@ def tabla_admin(
         .props("sticky-header")
         .classes("orq-tabla orq-admin-tabla w-full")
     )
+    _hacer_desplazable_teclado(tabla)
 
     with ui.element("div").classes("orq-lista-movil w-full"):
         for fila in visibles:
