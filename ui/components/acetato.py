@@ -220,11 +220,15 @@ def sello_estado(estado: str) -> Any:
     return sello_legacy(estado)
 
 
-def precio_oferta(precio: Any, descuento_pct: Any = 0) -> Any:
+def precio_oferta(
+    precio: Any, descuento_pct: Any = 0, *, etiqueta: str = ""
+) -> Any:
     """Etiqueta de precio con el anterior tachado, nunca un sello rotado."""
     descuento = _decimal(descuento_pct)
     neto = precio_con_descuento(precio, descuento)
     with ui.element("div").classes("acetato-precio w-full gap-2 items-end flex-wrap"):
+        if etiqueta:
+            ui.label(etiqueta).classes("acetato-precio-etiqueta")
         if descuento > 0:
             ui.label(f"−{formatear_plano(descuento, 0)} %").classes(
                 "acetato-etiqueta-oferta"
@@ -237,37 +241,79 @@ def precio_oferta(precio: Any, descuento_pct: Any = 0) -> Any:
 def ficha_producto(
     producto: dict[str, Any],
     *,
-    al_agregar: Callable[[dict[str, Any], int], None] | None = None,
-    cantidad: int = 1,
+    al_agregar: Callable[[dict[str, Any], float, str], None] | None = None,
+    cantidad: float = 1,
+    envases: dict[str, str] | None = None,
     gestion: bool = False,
+    disponible: bool = True,
 ) -> Any:
-    """Hoja de acetato con esquina troquelada, nombre, marca y oferta."""
+    """Hoja de acetato con esquina troquelada, nombre, marca y oferta.
+
+    La misma ficha sirve al catálogo de la empresa y a la vista previa del
+    administrador; allí solo cambia la acción que se ofrece.
+    """
+    descuento = producto.get("descuento_pct")
     with ui.element("article").classes("acetato-ficha w-full") as ficha:
         ui.element("span").classes("acetato-ficha-esquina")
-        ui.label(str(producto.get("marca") or "").upper()).classes(
-            "acetato-ficha-marca"
-        )
+        if not disponible:
+            ui.label("No disponible").classes("acetato-ficha-estado")
+        marca = str(producto.get("marca") or "").strip()
+        if marca:
+            ui.label(marca.upper()).classes("acetato-ficha-marca")
         ui.label(str(producto.get("nombre") or "Producto")).classes(
             "acetato-ficha-nombre"
         )
         with ui.row().classes("w-full justify-between flex-wrap gap-2"):
-            ui.label(str(producto.get("presentacion") or "")).classes(
-                "acetato-ficha-presentacion"
+            presentacion = str(producto.get("presentacion") or "").strip()
+            if presentacion:
+                ui.label(presentacion).classes("acetato-ficha-presentacion")
+            sku = str(producto.get("sku") or "").strip()
+            if sku:
+                ui.label(f"SKU {sku}").classes("acetato-ficha-sku")
+        precio_oferta(producto.get("precio_unidad"), descuento, etiqueta="Unidad")
+        precio_oferta(producto.get("precio_caja"), descuento, etiqueta="Caja")
+        if producto.get("permite_media_caja") and producto.get(
+            "precio_media_caja"
+        ) is not None:
+            precio_oferta(
+                producto.get("precio_media_caja"),
+                descuento,
+                etiqueta="Media caja",
             )
-            ui.label(f"SKU {producto.get('sku', '')}").classes("acetato-ficha-sku")
-        precio_oferta(producto.get("precio_unidad"), producto.get("descuento_pct"))
+
+        selector: Any = None
+        if al_agregar and envases:
+            selector = selector_orquidea(
+                "Presentación", envases, value=next(iter(envases)), buscar=False
+            )
+            selector.classes("acetato-ficha-envase")
+        cantidad_actual = {"valor": float(cantidad)}
+
+        def sumar(diferencia: float) -> None:
+            cantidad_actual["valor"] = max(0.01, cantidad_actual["valor"] + diferencia)
+            etiqueta_cantidad.text = formatear_plano(cantidad_actual["valor"], 2)
 
         if al_agregar:
             with ui.row().classes("acetato-ficha-cantidad w-full items-center gap-2"):
-                ui.button("−").props("type=button").classes("acetato-cantidad-boton")
-                ui.label(str(cantidad)).classes("acetato-cantidad-valor")
-                ui.button("+").props("type=button").classes("acetato-cantidad-boton")
+                menos = ui.button("−").props("type=button").classes("acetato-cantidad-boton")
+                menos.on_click(lambda: sumar(-1))
+                etiqueta_cantidad = ui.label(
+                    formatear_plano(cantidad_actual["valor"], 2)
+                ).classes("acetato-cantidad-valor")
+                mas = ui.button("+").props("type=button").classes("acetato-cantidad-boton")
+                mas.on_click(lambda: sumar(1))
             boton = boton_orquidea(
                 "Añadir al carrito",
-                lambda: al_agregar(producto, cantidad),
+                lambda: al_agregar(
+                    producto,
+                    cantidad_actual["valor"],
+                    str(selector.value) if selector else "caja",
+                ),
             )
             boton.classes("w-full acetato-boton-volar")
             boton.props("data-acetato-volar")
+            if not disponible:
+                boton.disable()
         if gestion:
             ui.link("Gestionar", "/admin/catalogo").classes(
                 "orq-boton orq-boton--texto acetato-gestion"

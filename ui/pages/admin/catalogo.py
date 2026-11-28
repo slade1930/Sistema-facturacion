@@ -16,6 +16,7 @@ from components.admin import (
 )
 from components.admin.constantes import OPCIONES_STOCK
 from components.admin.formato import dinero
+from components.acetato import ficha_producto, panel_vidrio
 from components.forms import (
     boton_orquidea,
     campo_orquidea,
@@ -220,6 +221,7 @@ async def pagina_catalogo_admin() -> None:
     tabla_zone = ui.column().classes("w-full")
     with tabla_zone:
         estado_cargando(3)
+    vista_zone = ui.column().classes("w-full acetato-vista-previa")
 
     def cargar_categorias() -> None:
         try:
@@ -270,6 +272,10 @@ async def pagina_catalogo_admin() -> None:
                     buscar=True,
                 )
                 boton_orquidea("Editar", lambda: editar(elegido.value))
+        vista_zone.clear()
+        if items:
+            with vista_zone, panel_vidrio(titulo="Vista previa de la ficha"):
+                ficha_producto(items[0], gestion=True)
         seleccion["elegido"] = None
 
     def limpiar_formulario() -> None:

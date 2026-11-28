@@ -351,3 +351,134 @@
     }
   }
 }
+
+@layer pages {
+  .acetato-escenario {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 100vh;
+    min-height: 100dvh;
+    padding: var(--acetato-e8) var(--acetato-e4) calc(var(--acetato-e8) + env(safe-area-inset-bottom, 0px));
+    overflow: hidden;
+    background: var(--acetato-ciruela);
+  }
+
+  .acetato-escenario .acetato-petalo-silueta {
+    position: absolute;
+    background: var(--acetato-violeta);
+    opacity: 0.2;
+  }
+
+  .acetato-escenario .acetato-tarjeta-acceso {
+    width: min(460px, 100%);
+    max-width: 460px;
+  }
+
+  .acetato-escenario .acetato-tarjeta-acceso--registro {
+    width: min(620px, 100%);
+    max-width: 620px;
+  }
+
+  .acetato-escenario-titulo {
+    margin: 0 0 var(--acetato-e1) !important;
+    color: var(--acetato-petalo) !important;
+    font-family: var(--acetato-titulos) !important;
+    font-size: 34px !important;
+    line-height: 1.1 !important;
+    font-weight: 800 !important;
+    letter-spacing: -0.02em !important;
+  }
+
+  .acetato-escenario-bajada {
+    margin: 0 0 var(--acetato-e6) !important;
+    color: var(--acetato-lila-borde) !important;
+    font-size: var(--acetato-tamano-dato) !important;
+  }
+
+  .acetato-escenario-acciones {
+    gap: var(--acetato-e3) !important;
+    margin-top: var(--acetato-e4) !important;
+  }
+
+  .acetato-escenario-acciones .orq-boton--secundario {
+    color: var(--acetato-petalo) !important;
+    border-color: var(--acetato-violeta-hondo) !important;
+  }
+
+  .acetato-registro-rejilla {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--acetato-e3);
+  }
+
+  @media (max-width: 600px) {
+    .acetato-escenario {
+      align-items: flex-start;
+      padding: var(--acetato-e6) var(--acetato-e3) calc(var(--acetato-e12) + env(safe-area-inset-bottom, 0px));
+      overflow-y: auto;
+    }
+
+    .acetato-tarjeta-acceso {
+      padding: var(--acetato-e6) !important;
+    }
+
+    .acetato-registro-rejilla {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+}
+
+@layer pages {
+  .acetato-zona-actividad,
+  .acetato-zona-distribucion,
+  .acetato-zona-ranking,
+  .acetato-zona-sugerencias {
+    min-width: 0;
+    margin-bottom: var(--acetato-e4);
+  }
+
+  .acetato-enlace-detalle {
+    margin-top: var(--acetato-e3);
+  }
+
+  .acetato-paneles-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--acetato-e4);
+  }
+
+  .acetato-rejilla-productos {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--acetato-e4);
+    align-items: start;
+  }
+
+  .acetato-zona-ofertas:empty {
+    display: none;
+  }
+
+  .acetato-vista-previa {
+    max-width: 520px;
+  }
+
+  @media (min-width: 900px) {
+    .acetato-rejilla-productos {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+
+  @media (min-width: 1400px) {
+    .acetato-rejilla-productos {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+  }
+
+  @media (min-width: 1100px) {
+    .acetato-paneles-grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+}
