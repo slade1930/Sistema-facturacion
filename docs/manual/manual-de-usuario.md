@@ -1,43 +1,44 @@
-# Manual de Usuario: Portal de Empresas
+# Manual de Usuario: Sistema Orquídea
 
-Este manual explica cómo utilizar el portal de empresas del Sistema de Facturación.
+Bienvenido al manual del Sistema de Facturación Orquídea. Esta guía explica cómo usar el portal para gestionar tus facturas, catálogo y pedidos.
 
-## 1. Registro de Empresa
-1. En la pantalla de inicio, haz clic en "Registrarse".
-2. Completa los campos: Nombre de la empresa, RUC, Correo electrónico y selecciona tu **Sector** (Supermercado, Turismo o Tecnología).
-3. Crea una contraseña. **Regla de contraseña:** Debe tener entre 8 y 64 caracteres, incluir al menos una mayúscula y al menos un número.
-4. Al registrarte, podrás iniciar sesión inmediatamente.
+## 1. Pantalla Principal (Inicio)
+Al entrar a la aplicación (`http://localhost:8080`), verás la pantalla de bienvenida con el mensaje **"Tu facturación, en orden"**. 
+*   Si es tu primera vez, el sistema dirá: *"Todavía no emitiste facturas. Cuando emitas una, aparece acá"*.
+*   En la parte inferior verás accesos directos a las tareas más comunes: *Emitir una factura, Revisar las emitidas, Armar un pedido y Ver productos*.
+*   En el menú superior encontrarás: **Facturación, Catálogo, Pedidos, Consultar y Negocio**.
 
-## 2. Iniciar Sesión
-1. Ingresa tu nombre de usuario (o correo) y contraseña.
-2. Si olvidas tu contraseña o necesitas cambiarla, puedes hacerlo desde "Mi Cuenta".
+## 2. Catálogo de Productos (Ver productos)
+1. Haz clic en **"Catálogo"** en el menú superior o en la tarjeta **"Ver productos"**.
+2. Verás una lista de productos con su imagen, nombre, SKU, y los precios por **Caja** y por **Unidad**.
+3. Para agregar un producto a tu compra:
+   *   Selecciona la presentación (ej. "Caja") en el menú desplegable.
+   *   Escribe la cantidad deseada.
+   *   Haz clic en el botón morado **"Añadir al carrito"**.
 
-## 3. Catálogo de Productos
-1. Al entrar, verás el catálogo de productos **exclusivo para tu sector**.
-2. Puedes buscar productos por nombre o filtrar por categoría.
-3. Cada producto muestra su precio por unidad, caja o media caja, y si tiene ofertas (descuentos).
+## 3. Armar un Pedido (Carrito)
+1. A medida que añadas productos, el sistema irá sumando el total.
+2. Puedes revisar tu pedido haciendo clic en **"Pedidos"** en el menú.
+3. Ahí podrás confirmar la compra y generar la orden.
 
-## 4. Carrito de Compras
-1. Haz clic en "Agregar al carrito" en los productos que desees.
-2. Puedes cambiar la cantidad o eliminar productos desde el carrito.
-3. El sistema calculará automáticamente el subtotal, el ITBMS (si aplica) y el total.
+## 4. Emitir una Factura
+1. Haz clic en el botón morado **"Emitir factura"** (arriba a la derecha) o en la tarjeta **"Emitir una factura"**.
+2. Llena los datos del cliente (nombre, RUC, etc.).
+3. El sistema generará automáticamente el número de serie (FAC-AAAA-0001) y calculará el ITBMS si corresponde.
+4. Podrás descargar el PDF con el código QR de verificación.
 
-## 5. Realizar un Pedido
-1. Desde el carrito, haz clic en "Finalizar compra".
-2. Confirma los datos del pedido.
-3. Se generará una orden de compra (OC-AAAA-0001) y automáticamente se creará la factura (FAC-AAAA-0001).
-4. Podrás descargar el PDF de la factura.
+## 5. Revisar Facturas Emitidas (Historial)
+1. Haz clic en **"Facturación"** > **"Revisar las emitidas"** (o la tarjeta correspondiente).
+2. Verás una lista de todas las facturas generadas.
+3. Desde ahí podrás:
+   *   Descargar el PDF.
+   *   Duplicar una factura.
+   *   Anular una factura (sin borrarla del sistema).
 
-## 6. Ver Facturas
-1. Ve a la sección "Mis Facturas" en el menú.
-2. Verás el historial de todas tus compras.
-3. Haz clic en "Ver PDF" para descargar la factura.
+## 6. Verificar una Factura (QR)
+1. Escanea el código QR que aparece en el PDF de la factura.
+2. El sistema abrirá una página de verificación y te mostrará si la factura es válida, los datos del cliente y el total.
 
-## 7. Verificar una Factura (QR)
-1. Cada factura en PDF tiene un código QR.
-2. Escanea el QR con tu teléfono o ingresa a la URL de verificación.
-3. El sistema te mostrará si la factura es válida y los datos de la misma.
-
-## 8. Mi Cuenta
-1. Desde aquí puedes cambiar tu contraseña.
-2. Puedes ver y actualizar los datos de tu empresa.
+## 7. Mi Cuenta / Negocio
+1. Haz clic en **"Negocio"** en el menú superior.
+2. Desde ahí puedes configurar los datos de tu empresa: nombre, RUC, logo, colores de la factura y datos bancarios.
