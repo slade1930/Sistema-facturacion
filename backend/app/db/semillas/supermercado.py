@@ -35,7 +35,7 @@ BLOQUES = {
                 "descuento_pct": "8.00",
                 "aplica_itbms": False,
                 "estado_activo": True,
-                "imagen": None,
+                "imagen": "media/sup-aceite-vegetal.png",
                 "stock_inicial": "48.00",
             },
             {
@@ -52,7 +52,7 @@ BLOQUES = {
                 "descuento_pct": "5.00",
                 "aplica_itbms": False,
                 "estado_activo": True,
-                "imagen": None,
+                "imagen": "media/sup-leche-entera.png",
                 "stock_inicial": "60.00",
             },
             {
@@ -69,7 +69,7 @@ BLOQUES = {
                 "descuento_pct": "10.00",
                 "aplica_itbms": False,
                 "estado_activo": True,
-                "imagen": None,
+                "imagen": "media/sup-huevos-frescos.png",
                 "stock_inicial": "30.00",
             },
             {
@@ -86,7 +86,7 @@ BLOQUES = {
                 "descuento_pct": "0.00",
                 "aplica_itbms": False,
                 "estado_activo": True,
-                "imagen": None,
+                "imagen": "media/sup-yogurt-natural.png",
                 "stock_inicial": "36.00",
             },
         ],
@@ -120,7 +120,7 @@ BLOQUES = {
                 "descuento_pct": "7.00",
                 "aplica_itbms": False,
                 "estado_activo": True,
-                "imagen": None,
+                "imagen": "media/sup-papas.png",
                 "stock_inicial": "80.00",
             },
             {
@@ -137,7 +137,7 @@ BLOQUES = {
                 "descuento_pct": "10.00",
                 "aplica_itbms": False,
                 "estado_activo": True,
-                "imagen": None,
+                "imagen": "media/sup-yuca.png",
                 "stock_inicial": "70.00",
             },
             {
@@ -154,7 +154,7 @@ BLOQUES = {
                 "descuento_pct": "5.00",
                 "aplica_itbms": False,
                 "estado_activo": True,
-                "imagen": None,
+                "imagen": "media/sup-avena.png",
                 "stock_inicial": "48.00",
             },
             {
@@ -171,7 +171,7 @@ BLOQUES = {
                 "descuento_pct": "0.00",
                 "aplica_itbms": False,
                 "estado_activo": True,
-                "imagen": None,
+                "imagen": "media/sup-sal-marina.png",
                 "stock_inicial": "90.00",
             },
         ],
