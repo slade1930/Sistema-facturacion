@@ -28,9 +28,24 @@ Archivos ubicados en `endpoints/facturacion/`:
 *   **`verificar.py`**: `GET /verificar/{numero_serie}/{codigo}` (Endpoint público) que valida el código HMAC de la factura.
 
 ## 3. Módulo de Machine Learning (`/ml`)
-**Estado: En construcción.**
-El Equipo de ML preparó los esqueletos de las rutas, pero la lógica aún no está conectada al `router.py` principal. Los archivos creados son:
-*   **`anomalias.py`**: Ruta `/ml/anomalias` (detección de anomalías).
-*   **`asistente.py`**: Ruta `/ml/asistente` (asistente inteligente).
-*   **`pronostico.py`**: Ruta `/ml/pronostico` (pronóstico de ventas).
-*   **`recomendaciones.py`**: Ruta `/ml/recomendaciones` (recomendaciones).
+*(Actualizado: Nov 2026)*
+Los endpoints de ML **ya tienen lógica real** conectada al router principal:
+*   **`anomalias.py`**: Consulta y resultados de anomalías en facturas.
+*   **`asistente.py`**: Asistente virtual para consultas.
+*   **`pronostico.py`**: Predicciones de ventas.
+*   **`recomendaciones.py`**: Recomendaciones de productos.
+
+## 4. Módulo de Autenticación (`/auth`)
+*   **`login.py`**: Inicio de sesión (devuelve token).
+*   **`registro.py`**: Registro de nuevas cuentas (empresas).
+*   **`sesion.py`**: Manejo de la sesión activa (cierre y renovación).
+
+## 5. Módulo de Administración (`/admin`)
+*   **`panel.py`** y **`resumen.py`**: Dashboard con métricas globales.
+*   **`catalogo.py`** e **`inventario.py`**: Gestión de productos, categorías y stock.
+*   **`empresas.py`** y **`pedidos.py`**: Gestión de clientes B2B y pedidos.
+*   **`auditoria.py`**: Registro de las acciones realizadas por los usuarios.
+
+## 6. Módulo de Portal de Empresas (`/empresa`)
+*   **`compras.py`**: Carrito y realización de compras por parte de las empresas.
+*   **`catalogo.py`**, **`facturas.py`**, **`pedidos.py`** y **`panel.py`**: Funciones específicas para que las empresas gestionen sus propios datos.
