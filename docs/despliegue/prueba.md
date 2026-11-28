@@ -29,6 +29,7 @@ Las pruebas se encuentran dentro de `backend/tests/`, organizadas de la siguient
 - backend/tests/conftest.py
 - backend/tests/api/
 - backend/tests/ml/
+- backend/tests/fixtures/ 
   
 ### Pruebas de modelos
 
@@ -53,6 +54,16 @@ Se verifican la autenticación mediante API Key, el estado de la API, las operac
 La carpeta ml/ contiene pruebas relacionadas con el funcionamiento del módulo de aprendizaje automático y el asistente del sistema de facturación.
 
 Se verifican la estructura de los módulos de ML, las dependencias del entorno, la generación y validación de datos, la clasificación de intenciones, las consultas al catálogo de facturación, el entrenamiento y la evaluación del modelo, la generación de predicciones y el funcionamiento de la API del asistente.
+
+### Prueba de fixtures
+
+El directorio fixtures/ contiene archivos SQL para preparar datos de prueba. El archivo `usuarios_prueba.sql` registra una cuenta de administrador y una cuenta de empresa, junto con su cliente B2B asociado. También permite cargar los registros sin duplicarlos y actualiza los contadores de identificadores de la base de datos.
+
+Para cargar estos usuarios en PostgreSQL:
+```bash
+docker compose exec -T db psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" \
+  < backend/tests/fixtures/usuarios_prueba.sql
+```
 
 ### Archivo conftest.py
 
