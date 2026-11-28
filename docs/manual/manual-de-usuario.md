@@ -1,29 +1,43 @@
-# Manual de Usuario
+# Manual de Usuario: Portal de Empresas
 
-La interfaz propia ya está disponible en http://localhost:8080 (NiceGUI). Desde ahí se usan facturas, historial, catálogo, pedidos, configuración y verificación. Para probar endpoints directamente podés usar Swagger UI en http://localhost:8000/docs.
+Este manual explica cómo utilizar el portal de empresas del Sistema de Facturación.
 
-Las rutas `/api/v1` piden la cabecera `X-API-Key` con el valor definido en `.env`. `/health` y `/api/v1/verificar/{numero_serie}/{codigo}` son públicas.
+## 1. Registro de Empresa
+1. En la pantalla de inicio, haz clic en "Registrarse".
+2. Completa los campos: Nombre de la empresa, RUC, Correo electrónico y selecciona tu **Sector** (Supermercado, Turismo o Tecnología).
+3. Crea una contraseña. **Regla de contraseña:** Debe tener entre 8 y 64 caracteres, incluir al menos una mayúscula y al menos un número.
+4. Al registrarte, podrás iniciar sesión inmediatamente.
 
-## Facturas
+## 2. Iniciar Sesión
+1. Ingresa tu nombre de usuario (o correo) y contraseña.
+2. Si olvidas tu contraseña o necesitas cambiarla, puedes hacerlo desde "Mi Cuenta".
 
-1. `POST /api/v1/facturas` crea la factura y devuelve su `id`, `numero_serie` y `codigo_verificacion`.
-2. `GET /api/v1/facturas/{factura_id}/pdf` descarga el PDF con logo y QR.
-3. `POST /api/v1/facturas/{factura_id}/duplicar` genera otra factura a partir de una existente.
-4. `POST /api/v1/facturas/{factura_id}/anular` la anula sin borrarla.
-5. `GET /api/v1/historial` lista las facturas.
+## 3. Catálogo de Productos
+1. Al entrar, verás el catálogo de productos **exclusivo para tu sector**.
+2. Puedes buscar productos por nombre o filtrar por categoría.
+3. Cada producto muestra su precio por unidad, caja o media caja, y si tiene ofertas (descuentos).
 
-## Verificación
+## 4. Carrito de Compras
+1. Haz clic en "Agregar al carrito" en los productos que desees.
+2. Puedes cambiar la cantidad o eliminar productos desde el carrito.
+3. El sistema calculará automáticamente el subtotal, el ITBMS (si aplica) y el total.
 
-El QR de la factura apunta a `GET /api/v1/verificar/{numero_serie}/{codigo}`. Si devuelve `"valida": true`, la factura es auténtica.
+## 5. Realizar un Pedido
+1. Desde el carrito, haz clic en "Finalizar compra".
+2. Confirma los datos del pedido.
+3. Se generará una orden de compra (OC-AAAA-0001) y automáticamente se creará la factura (FAC-AAAA-0001).
+4. Podrás descargar el PDF de la factura.
 
-## Catálogo y configuración
+## 6. Ver Facturas
+1. Ve a la sección "Mis Facturas" en el menú.
+2. Verás el historial de todas tus compras.
+3. Haz clic en "Ver PDF" para descargar la factura.
 
-- `GET /api/v1/productos` y `GET /api/v1/categorias`: consultar el catálogo; `GET /api/v1/catalogo/buscar`: buscar productos.
-- Altas y cambios: `POST`/`PUT` en `/api/v1/productos` y `/api/v1/categorias`. Las bajas lógicas son `DELETE /api/v1/productos/{producto_id}`.
-- `GET`/`PUT /api/v1/configuracion`: datos de la empresa; `POST /api/v1/configuracion/logo`: subir el logo del PDF.
+## 7. Verificar una Factura (QR)
+1. Cada factura en PDF tiene un código QR.
+2. Escanea el QR con tu teléfono o ingresa a la URL de verificación.
+3. El sistema te mostrará si la factura es válida y los datos de la misma.
 
-## Pedidos B2B
-
-- `POST /api/v1/pedidos` crea el pedido.
-- `GET /api/v1/pedidos/por-facturar` lista los pendientes.
-- `POST /api/v1/pedidos/{pedido_id}/facturar` genera la factura del pedido.
+## 8. Mi Cuenta
+1. Desde aquí puedes cambiar tu contraseña.
+2. Puedes ver y actualizar los datos de tu empresa.
