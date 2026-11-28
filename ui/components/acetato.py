@@ -9,6 +9,7 @@ from contextlib import contextmanager
 from decimal import Decimal, InvalidOperation
 from html import escape
 from typing import Any, Callable, Iterator
+from urllib.parse import quote
 
 from nicegui import ui
 
@@ -239,6 +240,19 @@ def precio_oferta(
     return None
 
 
+def _url_imagen(valor: Any) -> str | None:
+    """Convierte la ruta guardada en una URL segura para la tarjeta."""
+    texto = str(valor or "").strip()
+    if not texto or ".." in texto or "\\" in texto:
+        return None
+    if texto.startswith(("http://", "https://")):
+        return texto
+    if texto.startswith("media/"):
+        nombre = texto.rsplit("/", 1)[-1]
+        return f"/media/{quote(nombre)}" if nombre else None
+    return None
+
+
 def ficha_producto(
     producto: dict[str, Any],
     *,
@@ -256,6 +270,10 @@ def ficha_producto(
     descuento = producto.get("descuento_pct")
     with ui.element("article").classes("acetato-ficha w-full") as ficha:
         ui.element("span").classes("acetato-ficha-esquina")
+        url_imagen = _url_imagen(producto.get("imagen"))
+        if url_imagen:
+            imagen = ui.image(url_imagen).classes("acetato-ficha-imagen")
+            imagen.props["alt"] = str(producto.get("nombre") or "Producto")
         if not disponible:
             ui.label("No disponible").classes("acetato-ficha-estado")
         marca = str(producto.get("marca") or "").strip()
