@@ -7,7 +7,7 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
-from app.api.v1.deps import get_db, requiere_auth
+from app.api.v1.deps import get_db, requiere_admin, requiere_auth
 from app.ml.modelos import anomalias as modelo
 from app.models.facturacion import Factura
 from app.repositories.facturacion import FacturaRepository
@@ -17,7 +17,7 @@ logger = logging.getLogger(__name__)
 router = APIRouter(
     prefix="/ml/anomalias",
     tags=["ml"],
-    dependencies=[Depends(requiere_auth)],
+    dependencies=[Depends(requiere_auth), Depends(requiere_admin)],
 )
 
 
@@ -79,7 +79,8 @@ def evaluar_al_crear(factura: Factura, *, serie_repetida: bool = False) -> bool:
             factura, serie_repetida=serie_repetida
         ) is not None
     except Exception:
-        logger.exception("No se pudo evaluar anomalías al crear la factura.")
+        # Sin trazas: un traceback puede arrastrar SQL o datos de la petición.
+        logger.warning("No se pudo evaluar anomalías al crear la factura.")
         return False
 
 

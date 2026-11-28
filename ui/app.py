@@ -1,4 +1,5 @@
 import os
+import secrets
 from hashlib import md5, sha256
 from pathlib import Path
 from urllib.parse import quote, urlencode
@@ -10,8 +11,19 @@ from nicegui import app, ui
 from components.forms import boton_orquidea, campo_orquidea, mostrar_error
 from components.layout import datos_negocio, montar_layout
 from components.shared import estado_cargando, estado_vacio, sello_estado, tabla_orquidea
+from pages.auth import cambiar_clave as _pagina_cambiar_clave
+from pages.auth import login as _pagina_login
+from pages.auth import registro as _pagina_registro
 from pages.catalogo import carrito as _pagina_carrito
 from pages.catalogo import catalogo as _pagina_catalogo
+from pages.empresa import carrito as _pagina_portal_carrito
+from pages.empresa import catalogo as _pagina_portal_catalogo
+from pages.empresa import compra_exitosa as _pagina_portal_compra_exitosa
+from pages.empresa import factura_detalle as _pagina_portal_factura_detalle
+from pages.empresa import facturas as _pagina_portal_facturas
+from pages.empresa import inicio as _pagina_portal_inicio
+from pages.empresa import mi_cuenta as _pagina_portal_mi_cuenta
+from pages.empresa import pedidos as _pagina_portal_pedidos
 from pages.facturacion import configuracion as _pagina_configuracion
 from pages.facturacion import detalle as _pagina_detalle
 from pages.facturacion import historial as _pagina_historial
@@ -23,6 +35,20 @@ from pages.pedidos import pedido_exitoso as _pagina_exitoso
 from pages.pedidos import pedidos_pendientes as _pagina_pedidos
 from pages.verificar import verificar as _pagina_verificar
 from state.cliente_api import ClienteApi
+
+
+def _secreto_almacenamiento() -> str:
+    """Secreto propio de la UI, nunca derivado de la API-Key del backend."""
+    configurado = os.getenv("UI_STORAGE_SECRET", "").strip()
+    if configurado:
+        return sha256(configurado.encode("utf-8")).hexdigest()
+    # Solo en pruebas: valor temporal aleatorio que no persiste entre ejecuciones.
+    if os.getenv("PYTEST_CURRENT_TEST"):
+        return sha256(secrets.token_bytes(32)).hexdigest()
+    raise RuntimeError(
+        "UI_STORAGE_SECRET no está configurada; no se puede iniciar la interfaz."
+    )
+
 
 app.add_static_files(
     "/static", str(Path(__file__).parent / "static"), max_cache_age=0
@@ -281,6 +307,7 @@ def inicio() -> None:
             ("03", "Armar un pedido", "Pedidos", "/pedidos/formulario"),
             ("04", "Ver productos", "Catálogo", "/catalogo"),
             ("05", "Comprobar una factura", "Consultar", "/verificar"),
+            ("06", "Entrar al portal de empresas", "Empresas", "/login"),
         )
         with ui.column().classes("orq-entradas w-full"):
             for numero, texto, seccion, ruta in entradas:
@@ -394,13 +421,20 @@ def inicio() -> None:
         ui.label(" · ".join(partes)).classes("orq-pie")
 
 
+# Registro de rutas del administrador (etapa C2): solo imports, sin tocar el
+# comportamiento existente ni la configuración de la aplicación.
+from pages.admin import auditoria as _pagina_admin_auditoria  # noqa: E402
+from pages.admin import catalogo as _pagina_admin_catalogo  # noqa: E402
+from pages.admin import empresas as _pagina_admin_empresas  # noqa: E402
+from pages.admin import inventario as _pagina_admin_inventario  # noqa: E402
+from pages.admin import panel as _pagina_admin_panel  # noqa: E402
+from pages.admin import pedidos as _pagina_admin_pedidos  # noqa: E402
+from pages.admin import por_facturar as _pagina_admin_por_facturar  # noqa: E402
+
+
 ui.run(
     host="0.0.0.0",
     port=int(os.getenv("UI_PORT", "8080")),
     title="Orquídea",
-    # El carrito vive en el almacenamiento de la pestaña; derivamos la clave de sesión
-    # de la API_KEY que ya existe, sin pedir una variable nueva.
-    storage_secret=sha256(
-        os.getenv("API_KEY", "orquidea-local").encode("utf-8")
-    ).hexdigest(),
+    storage_secret=_secreto_almacenamiento(),
 )

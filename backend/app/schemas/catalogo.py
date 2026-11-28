@@ -4,9 +4,14 @@ from typing import Annotated
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
+from app.models.catalogo import SectorEmpresa
+
 # Dinero: NUMERIC(14,2) en la base. Siempre Decimal, nunca float.
 Dinero = Annotated[Decimal, Field(ge=0, max_digits=14, decimal_places=2)]
 DineroCorto = Annotated[Decimal, Field(ge=0, max_digits=10, decimal_places=2)]
+Descuento = Annotated[
+    Decimal, Field(ge=0, le=90, max_digits=5, decimal_places=2)
+]
 
 
 def _validar_imagen(valor: str | None) -> str | None:
@@ -25,6 +30,7 @@ def _validar_imagen(valor: str | None) -> str | None:
 # ---------- Categoría ----------
 class CategoriaBase(BaseModel):
     nombre: str = Field(min_length=1, max_length=100)
+    sector: SectorEmpresa | None = None
 
 
 class CategoriaCreate(CategoriaBase):
@@ -33,6 +39,7 @@ class CategoriaCreate(CategoriaBase):
 
 class CategoriaUpdate(BaseModel):
     nombre: str | None = Field(default=None, min_length=1, max_length=100)
+    sector: SectorEmpresa | None = None
 
 
 class CategoriaRead(CategoriaBase):
@@ -47,6 +54,8 @@ class ProductoBase(BaseModel):
     sku: str = Field(min_length=1, max_length=50)
     codigo_barras: str | None = Field(default=None, max_length=50)
     descripcion_corta: str | None = Field(default=None, max_length=500)
+    marca: str | None = Field(default=None, max_length=100)
+    presentacion: str | None = Field(default=None, max_length=50)
     imagen: str | None = Field(default=None, max_length=100)
     precio_caja: Dinero
     precio_media_caja: Dinero | None = None
@@ -54,6 +63,7 @@ class ProductoBase(BaseModel):
     precio_unidad: Dinero
     precio_consumidor: DineroCorto | None = None
     unidades_por_caja: int = Field(default=1, ge=1)
+    descuento_pct: Descuento = Decimal("0.00")
     aplica_itbms: bool = True  # ITBMS 7 % solo si es gravado
     estado_activo: bool = True
 
@@ -73,6 +83,8 @@ class ProductoUpdate(BaseModel):
     sku: str | None = Field(default=None, min_length=1, max_length=50)
     codigo_barras: str | None = Field(default=None, max_length=50)
     descripcion_corta: str | None = Field(default=None, max_length=500)
+    marca: str | None = Field(default=None, max_length=100)
+    presentacion: str | None = Field(default=None, max_length=50)
     imagen: str | None = Field(default=None, max_length=100)
     precio_caja: Dinero | None = None
     precio_media_caja: Dinero | None = None
@@ -80,6 +92,7 @@ class ProductoUpdate(BaseModel):
     precio_unidad: Dinero | None = None
     precio_consumidor: DineroCorto | None = None
     unidades_por_caja: int | None = Field(default=None, ge=1)
+    descuento_pct: Descuento | None = None
     aplica_itbms: bool | None = None
     estado_activo: bool | None = None
 
@@ -103,6 +116,8 @@ class ClienteB2BBase(BaseModel):
     email_contacto: str = Field(min_length=3, max_length=254)
     telefono: str | None = Field(default=None, max_length=60)
     direccion: str | None = None
+    sucursal: str | None = Field(default=None, max_length=150)
+    sector: SectorEmpresa | None = None
     activo: bool = True
 
 
@@ -116,6 +131,8 @@ class ClienteB2BUpdate(BaseModel):
     email_contacto: str | None = Field(default=None, min_length=3, max_length=254)
     telefono: str | None = Field(default=None, max_length=60)
     direccion: str | None = None
+    sucursal: str | None = Field(default=None, max_length=150)
+    sector: SectorEmpresa | None = None
     activo: bool | None = None
 
 
