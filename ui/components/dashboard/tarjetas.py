@@ -1,11 +1,11 @@
-"""Tarjetas de resumen del panel de la empresa; etapa B."""
+"""Cifras del panel de la empresa, con la misma animación que ACETATO."""
 
 from decimal import Decimal, InvalidOperation
 from typing import Any
 
 from nicegui import ui
 
-from components.shared import total_animado
+from components.acetato import kpi
 
 
 def _numero(valor: Any) -> Decimal:
@@ -16,7 +16,7 @@ def _numero(valor: Any) -> Decimal:
 
 
 def tarjetas(facturas: list[dict[str, Any]], pedidos: list[dict[str, Any]]) -> None:
-    """Muestra tres cifras simples calculadas con lo que devolvió el backend."""
+    """Cuatro cifras calculadas solo con lo que devolvió el backend."""
     total = sum(
         (_numero(factura.get("total")) for factura in facturas), Decimal("0")
     )
@@ -25,18 +25,11 @@ def tarjetas(facturas: list[dict[str, Any]], pedidos: list[dict[str, Any]]) -> N
         for pedido in pedidos
         if str(pedido.get("estado") or "") in {"pendiente", "en_proceso"}
     )
-    datos = (
-        ("Facturas", str(len(facturas))),
-        ("Pedidos", str(len(pedidos))),
-        ("Por facturar", str(pendientes)),
-    )
-    with ui.row().classes("w-full gap-3"):
-        for titulo, valor in datos:
-            with ui.element("article").classes("orq-entrada acetato-kpi w-full"):
-                ui.label(titulo).classes("orq-bloque-ayuda")
-                ui.label(valor).classes("orq-entrada-numero orq-total")
-    ui.label("Total facturado").classes("orq-bloque-ayuda")
-    total_animado(f"{_numero(total):.2f}")
+    with ui.row().classes("acetato-panel w-full gap-3 flex-wrap"):
+        kpi("Facturas", len(facturas))
+        kpi("Pedidos", len(pedidos))
+        kpi("Por facturar", pendientes)
+        kpi("Total facturado", total, dinero=True)
 
 
 __all__ = ["tarjetas"]
