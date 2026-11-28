@@ -27,6 +27,10 @@ services:
       FACTURA_HMAC_KEY: ${FACTURA_HMAC_KEY:?Define FACTURA_HMAC_KEY en tu .env.local}
       API_KEY: ${API_KEY:?Define API_KEY en tu .env.local}
       FACTURA_VERIFICACION_BASE_URL: ${FACTURA_VERIFICACION_BASE_URL:-http://localhost:8000}
+      MIN_EMPRESAS: ${MIN_EMPRESAS:-3}
+      K: ${K:-5}
+      DECAIMIENTO_DIAS: ${DECAIMIENTO_DIAS:-90}
+      VENTANA_DIAS: ${VENTANA_DIAS:-365}
     ports:
       - "8000:8000"
     # Modelos entrenados: persisten acá y nunca entran a Git.
