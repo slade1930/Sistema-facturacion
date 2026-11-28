@@ -1,21 +1,21 @@
 # Reglas de Negocio
 
-A continuación se detallan las reglas clave que rigen el sistema de facturación (verificadas contra el código de `backend/app/services/`):
-
-*   **Numeración por año:** Las facturas usan el formato **FAC-AAAA-0001** (gestionado por `contador_serie`) y las órdenes de compra **OC-AAAA-0001** (gestionado por `contador_orden_compra`). No se repiten números. El servicio (`serie.py`) usa bloqueos de base de datos (`FOR UPDATE`) para evitar duplicados si dos usuarios facturan al mismo tiempo.
+*   **Numeración por año:** Las facturas usan **FAC-AAAA-0001** y las órdenes de compra **OC-AAAA-0001**. Usa bloqueos `FOR UPDATE` para evitar duplicados concurrentes (`serie.py`).
   
-*   **ITBMS del 7%:** Se aplica únicamente a las líneas cuyo producto tenga `aplica_itbms = true` (o `gravada = true` en la línea). El cálculo (`totales.py`) separa la base gravada de la exenta y aplica el 7% solo a la gravada.
+*   **ITBMS del 7%:** Se aplica solo a las líneas con `aplica_itbms = true`. Se separan base gravada y exenta (`totales.py`).
   
-*   **Dinero y Redondeo:** Se usa el tipo de dato `Decimal` con redondeo `ROUND_HALF_UP`. El monto de cada línea se calcula en una sola operación (cantidad × precio con descuento) y se redondea **una sola vez** al final a dos decimales (`NUMERIC(14,2)`).
+*   **Dinero y Redondeo:** Se usa `Decimal` con `ROUND_HALF_UP`. Redondeo **solo una vez al final** (`NUMERIC(14,2)`).
   
-*   **Cálculo por Empaque:** El precio a cobrar depende del campo `cobrar_por`. Si es "caja", se usa el precio de la caja; si es "unidad", se usa el precio unitario. No se hacen divisiones automáticas por las unidades de la caja.
+*   **Descuentos:** El producto ahora tiene un campo `descuento_pct` (por defecto 0.00, máximo 90%) que se aplica al calcular el subtotal de la línea (`pedidos.py`).
   
-*   **Código de Verificación:** Se genera un código de 12 caracteres hexadecimales usando **HMAC-SHA256**. La firma combina el número de serie, el total (redondeado a 2 decimales) y el RUC del cliente. La clave secreta (`FACTURA_HMAC_KEY`) vive en una variable de entorno y **nunca** se sube al repositorio. Si falta la clave, el sistema lanza un error explícito y no permite firmar.
+*   **Código de Verificación:** 12 caracteres hexadecimales generados con HMAC-SHA256. Combina el número de serie, el total redondeado y el RUC del cliente. Requiere `FACTURA_HMAC_KEY` en el entorno (`verificacion.py`).
   
-*   **Anulación:** Una factura anulada cambia su estado a `ANULADA` y se le llena la `fecha_anulacion`. **Nunca** se borra de la base de datos y conserva su número de serie original (`ciclo_vida.py`). No se puede anular una factura que ya está anulada.
+*   **Anulación:** Cambia el estado a `ANULADA` y llena `fecha_anulacion`. **No** se borra la factura. En el nuevo sistema, si la factura descontó inventario, la anulación **devuelve el stock automáticamente** (`inventario.py`).
   
-*   **Duplicar:** Al duplicar una factura (`ciclo_vida.py`), se crea una nueva con un número de serie nuevo, copiando todas las líneas de la original y recalculando sus totales y su propio código de verificación HMAC.
+*   **Duplicar:** Crea una factura nueva con número nuevo y copia los montos de las líneas **exactamente como estaban** (sin recalcular desde el precio unitario) para conservar el total original (`ciclo_vida.py`).
   
-*   **Pedido a factura:** El servicio (`pedidos.py`) convierte un pedido B2B en factura. Valida que el pedido no esté ya facturado ni cancelado, copia los datos del cliente y calcula los totales.
+*   **Autenticación y Roles:** El sistema ahora maneja roles de `admin` y `empresa`. 
   
-*   **Monto en letras:** El sistema convierte el total de la factura a letras en español (ej. *"SON: MIL DOSCIENTOS... CON 56/100"*) usando `numero_a_letras.py`, sin depender de librerías externas.
+*   **Inventario:** Al facturar un pedido, el sistema descuenta automáticamente las unidades del stock. Si no hay stock, se controla por el campo `existencias` (`inventario.py`).
+  
+*   **Monto en letras:** Convierte el total a letras en español (ej. *"SON: MIL DOSCIENTOS... CON 56/100"*) usando `numero_a_letras.py`.
