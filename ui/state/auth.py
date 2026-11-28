@@ -19,6 +19,12 @@ SECTORES = {
     "tecnologia": "Tecnología",
     "turismo": "Turismo",
     "supermercado": "Supermercado",
+    "alimentos": "Alimentos",
+    "construccion": "Construcción",
+    "salud": "Salud",
+    "educacion": "Educación",
+    "comercio": "Comercio",
+    "otros": "Otros",
 }
 
 
