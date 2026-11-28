@@ -1,15 +1,21 @@
 # Base de Datos y Esquema
-
-El sistema usa PostgreSQL con 10 tablas y 7 relaciones, modeladas con SQLAlchemy.
+El sistema usa PostgreSQL con las tablas base y las nuevas tablas de seguridad e inventario.
 
 ## Tablas y Relaciones
-1. **Configuración y contadores:** `configuracion_negocio`, `contador_serie`, `contador_orden_compra`. 
-   *(Nota: No tienen llaves foráneas (FK) entre sí ni con la tabla factura).*
+1. **Configuración y contadores:** `configuracion_negocio`, `contador_serie`, `contador_orden_compra`. (Sin FK entre ellas ni con factura).
 2. **Facturación:** `factura`, `linea_factura` (Relación 1 a N).
 3. **Catálogo:** `categoria`, `producto` (Relación 1 a N).
-4. **Pedidos B2B:** `cliente_b2b`, `pedido_b2b`, `linea_pedido_b2b`. 
-   *(Nota: el campo `factura_generada_id` NO tiene restricción UNIQUE).*
+4. **Pedidos B2B:** `cliente_b2b`, `pedido_b2b`, `linea_pedido_b2b`.
 
+## Nuevas Tablas (Seguridad y Portal)
+*   `cuenta`: Usuarios del sistema (admin y empresas). Contiene `nombre_usuario`, `password_hash`, `rol` (admin/empresa) y `cliente_id`.
+*   `sesion`: Tokens de acceso de los usuarios, con fecha de expiración y revocación.
+*   `auditoria`: Registro de acciones de los usuarios (quién hizo qué y cuándo).
+
+## Nuevas Tablas (Inventario)
+*   `inventario`: Stock actual y stock mínimo por producto.
+*   `movimiento_inventario`: Historial de entradas, salidas y ajustes de stock, vinculado a facturas y cuentas.
+*   
 ## Los 5 ENUM (Valores exactos extraídos del código)
 *   `condicion_pago`: `contado`, `credito`
 *   `estado` (de factura): `emitida`, `anulada`, `en_revision`
@@ -30,4 +36,11 @@ El sistema usa PostgreSQL con 10 tablas y 7 relaciones, modeladas con SQLAlchemy
 *   **linea_pedido_b2b:** id, pedido_id, producto_id, tipo_empaque, cantidad, subtotal, orden.
 
 ## Migraciones
-El proyecto usa Alembic. Actualmente existen **tres migraciones** en `backend/alembic/versions/`: `0001_inicial.py`, `0002_correcciones_fidelidad_original.py` y `0003_anomalias_factura.py`. La `0003` agrega `en_revision`, `puntaje_anomalia` y `motivo_anomalia` en `factura`. Solo el Equipo 1 crea nuevas migraciones.
+El proyecto cuenta con **6 migraciones** registradas en `backend/alembic/versions/`:
+1. `0001_inicial.py`
+2. `0002_correcciones_fidelidad_original.py`
+3. `0003_anomalias...`
+4. `0004_en_revision_factura.py`
+5. `0005_portal_empresas.py`
+6. `0006_catalogo_ofertas.py`
+Solo el Equipo 1 crea nuevas migraciones.
