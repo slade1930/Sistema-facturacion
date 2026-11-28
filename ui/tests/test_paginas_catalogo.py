@@ -7,7 +7,11 @@ import httpx
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from pages.catalogo.carrito import calcular, leer_carrito, lineas_para_calculo
-from pages.catalogo.catalogo import agregar_al_carrito, listar_productos
+from pages.catalogo.catalogo import (
+    agregar_al_carrito,
+    listar_productos,
+    url_imagen,
+)
 from state.cliente_api import ClienteApi, ErrorApi
 
 
@@ -41,6 +45,15 @@ def test_listar_productos_envia_filtros_y_api_key():
     assert vistos["params"]["busqueda"] == "leche"
     assert vistos["params"]["categoria_id"] == "3"
     assert vistos["api_key"] == "clave-de-prueba"
+
+
+def test_url_imagen_convierte_ruta_media_y_rechaza_otras():
+    assert url_imagen({"imagen": "media/sup-avena.png"}) == "/media/sup-avena.png"
+    assert url_imagen({"imagen": " media/sup-avena.png "}) == "/media/sup-avena.png"
+    assert url_imagen({"imagen": "https://ejemplo.com/x.png"}) is None
+    assert url_imagen({"imagen": "../secreto.png"}) is None
+    assert url_imagen({"imagen": "media/"}) is None
+    assert url_imagen({}) is None
 
 
 def test_agregar_al_carrito_suma_y_crea():

@@ -1,4 +1,5 @@
 from typing import Any
+from urllib.parse import quote
 
 from nicegui import ui
 
@@ -84,6 +85,20 @@ def _valor(datos: dict[str, Any], clave: str) -> str:
     return "" if valor is None else str(valor)
 
 
+def url_imagen(producto: dict[str, Any]) -> str | None:
+    """Convierte ``media/archivo.png`` en la URL local que sirve la UI."""
+    ruta = producto.get("imagen")
+    if not isinstance(ruta, str):
+        return None
+    texto = ruta.strip()
+    if not texto or ".." in texto or "\\" in texto:
+        return None
+    if texto.startswith(("http://", "https://", "//")):
+        return None
+    nombre = texto.rsplit("/", 1)[-1]
+    return f"/media/{quote(nombre)}" if nombre else None
+
+
 @ui.page("/catalogo")
 async def pagina_catalogo() -> None:
     await conectar_storage()
@@ -132,6 +147,7 @@ async def pagina_catalogo() -> None:
 
     def _tarjeta(producto: dict[str, Any], indice: int) -> None:
         disponible = bool(producto.get("estado_activo", True))
+        url = url_imagen(producto)
         acentos = (
             "border-top: 3px solid var(--orq-fucsia)",
             "border-left: 3px solid var(--orq-fucsia)",
@@ -141,6 +157,10 @@ async def pagina_catalogo() -> None:
         ):
             with ui.row().classes("w-full items-start justify-between gap-4"):
                 with ui.column().classes("gap-0"):
+                    if url:
+                        ui.image(url).classes(
+                            "orq-imagen-producto w-20 h-20 object-contain mb-2"
+                        )
                     ui.label(str(producto["nombre"])).classes("orq-entrada-titulo")
                     ui.label(f"SKU: {_valor(producto, 'sku')}").classes("orq-ayuda")
                     if not disponible:

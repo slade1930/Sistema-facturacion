@@ -21,7 +21,11 @@ from components.shared import (
     estado_vacio,
     precio_con_descuento,
 )
-from pages.catalogo.catalogo import agregar_al_carrito, opciones_empaque
+from pages.catalogo.catalogo import (
+    agregar_al_carrito,
+    opciones_empaque,
+    url_imagen,
+)
 from state import auth
 from state.cliente_api import ErrorApi
 from state.sesion import actualizar_contador, sesion
@@ -88,6 +92,7 @@ async def pagina_catalogo_empresa() -> None:
         for indice, producto in enumerate(datos):
             with productos:
                 disponible = bool(producto.get("estado_activo", True))
+                url = url_imagen(producto)
                 acentos = (
                     "border-top: 3px solid var(--orq-fucsia)",
                     "border-left: 3px solid var(--orq-fucsia)",
@@ -96,6 +101,10 @@ async def pagina_catalogo_empresa() -> None:
                     f"{acentos[indice % len(acentos)]}; "
                     "box-shadow: none !important"
                 ):
+                    if url:
+                        ui.image(url).classes(
+                            "orq-imagen-producto w-20 h-20 object-contain mb-2"
+                        )
                     ui.label(str(producto["nombre"])).classes("orq-entrada-titulo")
                     ui.label(f"SKU: {_valor(producto, 'sku')}").classes("orq-ayuda")
                     if _valor(producto, "marca"):
