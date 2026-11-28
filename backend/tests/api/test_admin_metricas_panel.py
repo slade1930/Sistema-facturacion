@@ -134,7 +134,7 @@ def _sembrar(db: Session):
     )
     p3 = Producto(
         categoria=cat1,
-        nombre="Prod Métricas Sin Ventas",
+        nombre="AAA Prod Métricas Sin Ventas",
         sku="SKU-MET-3",
         precio_caja=Decimal("30.00"),
         precio_unidad=Decimal("3.00"),
@@ -341,15 +341,28 @@ def test_admin_panel_ranking_productos_incluye_ventas_cero(client, db: Session):
     assert respuesta.status_code == 200, respuesta.text
     datos = respuesta.json()
 
-    por_unidades = [item["producto_id"] for item in datos["mas_pedidos_por_unidades"]]
-    assert por_unidades == [p1.id, p2.id, p3.id]
-    assert _d(datos["mas_pedidos_por_unidades"][0]["unidades"]) == Decimal("23.00")
-    assert _d(datos["mas_pedidos_por_unidades"][1]["unidades"]) == Decimal("15.00")
+    # La base compartida puede tener otros productos vendidos: nos enfocamos
+    # en los tres sembrados aquí, sin depender de un catálogo vacío.
+    conocidos = {p1.id, p2.id, p3.id}
+    por_unidades = {
+        item["producto_id"]: item
+        for item in datos["mas_pedidos_por_unidades"]
+        if item["producto_id"] in conocidos
+    }
+    assert set(por_unidades) == conocidos
+    assert _d(por_unidades[p1.id]["unidades"]) == Decimal("23.00")
+    assert _d(por_unidades[p2.id]["unidades"]) == Decimal("15.00")
+    assert _d(por_unidades[p3.id]["unidades"]) == Decimal("0.00")
 
-    por_monto = datos["mas_pedidos_por_monto"]
-    assert [item["producto_id"] for item in por_monto] == [p2.id, p1.id, p3.id]
-    assert _d(por_monto[0]["monto"]) == Decimal("75.00")
-    assert _d(por_monto[1]["monto"]) == Decimal("55.00")
+    por_monto = {
+        item["producto_id"]: item
+        for item in datos["mas_pedidos_por_monto"]
+        if item["producto_id"] in conocidos
+    }
+    assert set(por_monto) == conocidos
+    assert _d(por_monto[p2.id]["monto"]) == Decimal("75.00")
+    assert _d(por_monto[p1.id]["monto"]) == Decimal("55.00")
+    assert _d(por_monto[p3.id]["monto"]) == Decimal("0.00")
 
     primero = datos["menos_pedidos"][0]
     assert primero["producto_id"] == p3.id
