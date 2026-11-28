@@ -115,7 +115,7 @@ Admin: Operación, Catálogo e inventario, Empresas, Auditoría. Los permisos no
 
 ```
 ┌───────────────────────────────────────────────────────────────────────┐
-│  ◇ Orquídea   Inicio  Catálogo  Carrito ③  Pedidos  Facturas   [Índice]│
+│  ◇ ACETATO    Inicio  Catálogo  Carrito ③  Pedidos  Facturas   [Índice]│
 └───────────────────────────────────────────────────────────────────────┘
         ▲ faja de acetato deslizante, 2 px de borde de luz
 ```

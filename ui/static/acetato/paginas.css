@@ -1,0 +1,353 @@
+/* ACETATO · 5/6 · páginas.
+   Encabezados, inicio, catálogo, carrito, detalle y configuración.
+   Conserva las clases legacy ORQUÍDEA de cada pantalla. */
+
+@layer pages {
+  .orq-encabezado-pagina {
+    min-width: 0;
+    margin-bottom: var(--acetato-e6);
+    padding-bottom: var(--acetato-e4);
+    border-bottom: var(--acetato-borde);
+  }
+
+  .orq-migas {
+    display: block !important;
+    margin-bottom: var(--acetato-e1);
+    color: var(--acetato-anulada) !important;
+    font-size: var(--acetato-tamano-micro) !important;
+  }
+
+  .orq-titulo {
+    min-width: 0;
+    color: var(--acetato-tinta) !important;
+    font-family: var(--acetato-titulos) !important;
+    font-size: var(--acetato-tamano-pagina);
+    line-height: 1.18;
+    font-weight: 800 !important;
+    letter-spacing: -0.02em !important;
+  }
+
+  .orq-folio {
+    color: var(--acetato-tinta);
+    font-family: var(--acetato-titulos) !important;
+    font-weight: 800;
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* Inicio */
+  .orq-hero {
+    display: grid;
+    grid-template-columns: minmax(0, 1.4fr) minmax(240px, 1fr);
+    gap: var(--acetato-e8);
+    align-items: center;
+    min-width: 0;
+    padding: var(--acetato-e6) 0 var(--acetato-e12);
+    border-bottom: var(--acetato-borde);
+  }
+
+  .orq-hero-titulo {
+    color: var(--acetato-tinta) !important;
+    font-family: var(--acetato-titulos) !important;
+    font-size: var(--acetato-tamano-folio);
+    line-height: 1.04;
+    font-weight: 800 !important;
+    letter-spacing: -0.03em !important;
+  }
+
+  .orq-hero-bajada {
+    max-width: 640px;
+    margin-top: var(--acetato-e3) !important;
+    color: var(--acetato-anulada) !important;
+    font-size: 18px !important;
+  }
+
+  .orq-hero-ultima {
+    max-width: 620px;
+    margin-top: var(--acetato-e6) !important;
+  }
+
+  .orq-bloque {
+    min-width: 0;
+    margin-top: var(--acetato-e12);
+  }
+
+  .orq-bloque-titulo {
+    color: var(--acetato-tinta) !important;
+    font-family: var(--acetato-titulos) !important;
+    font-size: 28px;
+    line-height: 34px;
+    font-weight: 700 !important;
+  }
+
+  .orq-bloque-ayuda {
+    margin-bottom: var(--acetato-e4) !important;
+    color: var(--acetato-anulada) !important;
+    font-size: var(--acetato-tamano-dato) !important;
+  }
+
+  .orq-entradas {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: var(--acetato-e3);
+    min-width: 0;
+  }
+
+  .orq-entrada {
+    display: flex !important;
+    flex-direction: column;
+    gap: var(--acetato-e1);
+    min-width: 0;
+    padding: var(--acetato-e6) !important;
+    border: var(--acetato-borde-luz);
+    border-left: var(--acetato-e1) solid var(--acetato-violeta);
+    border-radius: var(--acetato-radio-panel);
+    background: var(--acetato-vidrio-hoja);
+    color: var(--acetato-tinta) !important;
+    text-decoration: none !important;
+    transition: transform var(--acetato-movimiento-corto), opacity var(--acetato-movimiento-corto);
+  }
+
+  .orq-entrada:hover {
+    border-left-color: var(--acetato-fucsia);
+  }
+
+  .orq-entrada-numero {
+    color: var(--acetato-fucsia-tinta) !important;
+    font-size: var(--acetato-tamano-micro) !important;
+    font-weight: 800 !important;
+  }
+
+  .orq-entrada-titulo {
+    color: var(--acetato-tinta) !important;
+    font-family: var(--acetato-titulos) !important;
+    font-size: var(--acetato-tamano-seccion) !important;
+    font-weight: 700 !important;
+  }
+
+  .orq-entrada-seccion {
+    color: var(--acetato-anulada) !important;
+    font-size: var(--acetato-tamano-dato) !important;
+  }
+
+  .orq-pasos {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: var(--acetato-e4);
+    min-width: 0;
+  }
+
+  .orq-paso {
+    min-width: 0;
+    padding-left: var(--acetato-e4);
+    border-left: var(--acetato-e1) solid var(--acetato-lila);
+  }
+
+  .orq-paso-numero {
+    color: var(--acetato-fucsia-tinta) !important;
+    font-family: var(--acetato-titulos) !important;
+    font-size: var(--acetato-tamano-dato) !important;
+    font-weight: 800 !important;
+  }
+
+  .orq-paso-titulo {
+    font-size: var(--acetato-tamano-dato) !important;
+    font-weight: 700 !important;
+  }
+
+  .orq-paso-texto {
+    color: var(--acetato-anulada) !important;
+    font-size: var(--acetato-tamano-dato) !important;
+  }
+
+  /* Catálogo, carrito y verificación */
+  .orq-aviso-pedidos {
+    display: inline-block;
+    max-width: 100%;
+    padding: var(--acetato-e2) var(--acetato-e3);
+    border-left: var(--acetato-e1) solid var(--acetato-fucsia);
+    border-radius: var(--acetato-radio-hoja);
+    background: var(--acetato-vidrio-decorativo);
+    color: var(--acetato-tinta) !important;
+    font-size: var(--acetato-tamano-dato) !important;
+    font-weight: 700 !important;
+  }
+
+  .orq-verificar-bloque {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: var(--acetato-e4);
+    align-items: end;
+    min-width: 0;
+    padding: var(--acetato-e6) !important;
+    border: var(--acetato-borde-luz);
+    border-radius: var(--acetato-radio-panel);
+    background: var(--acetato-vidrio-hoja);
+  }
+
+  .orq-verificar-campos {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--acetato-e4);
+    min-width: 0;
+  }
+
+  /* Confirmaciones, avisos y configuración */
+  .orq-confirmacion-titulo {
+    color: var(--acetato-tinta) !important;
+    font-family: var(--acetato-titulos) !important;
+    font-size: var(--acetato-tamano-seccion) !important;
+    font-weight: 700 !important;
+  }
+
+  .orq-confirmacion-texto {
+    margin: var(--acetato-e3) 0 var(--acetato-e6) !important;
+    color: var(--acetato-anulada) !important;
+  }
+
+  .orq-confirmacion-acciones {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--acetato-e2) !important;
+    justify-content: flex-end;
+  }
+
+  .q-notification {
+    border: var(--acetato-borde);
+    border-radius: var(--acetato-radio-control) !important;
+    background: var(--acetato-vidrio-hoja) !important;
+    color: var(--acetato-tinta) !important;
+    font-family: var(--acetato-texto) !important;
+  }
+
+  .orq-logo-vista {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 112px;
+    min-width: 0;
+    padding: var(--acetato-e4);
+    border: 1px dashed var(--acetato-lila-borde);
+    border-radius: var(--acetato-radio-panel);
+    background: var(--acetato-vidrio-hoja);
+  }
+
+  .orq-logo-vista img {
+    max-height: 88px;
+    max-width: 100%;
+    object-fit: contain;
+  }
+
+  .orq-ml-estado {
+    display: inline-flex;
+    align-items: center;
+    min-height: var(--acetato-e8);
+    padding: var(--acetato-e1) var(--acetato-e3);
+    border-radius: var(--acetato-radio-control);
+    background: var(--acetato-vidrio-decorativo);
+    color: var(--acetato-fucsia-tinta) !important;
+    font-size: var(--acetato-tamano-micro) !important;
+    font-weight: 700 !important;
+  }
+
+  .orq-pie {
+    min-width: 0;
+    margin-top: var(--acetato-e16);
+    padding-top: var(--acetato-e6);
+    border-top: var(--acetato-borde);
+    color: var(--acetato-anulada) !important;
+    font-size: var(--acetato-tamano-dato) !important;
+  }
+
+  @media (max-width: 1100px) {
+    .orq-hero {
+      grid-template-columns: minmax(0, 1fr);
+      gap: var(--acetato-e6);
+    }
+
+    .orq-hero-titulo {
+      font-size: 44px;
+      line-height: 48px;
+    }
+
+    .orq-titulo {
+      font-size: var(--acetato-tamano-pagina);
+    }
+
+    .orq-pasos {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+
+  @media (max-width: 900px) {
+    .orq-hero {
+      padding: var(--acetato-e4) 0 var(--acetato-e8);
+    }
+
+    .orq-hero-titulo {
+      font-size: 36px;
+      line-height: 40px;
+    }
+
+    .orq-hero-bajada {
+      font-size: var(--acetato-tamano-cuerpo) !important;
+    }
+
+    .orq-titulo {
+      font-size: 28px;
+      line-height: 34px;
+    }
+
+    .orq-bloque-titulo {
+      font-size: var(--acetato-tamano-seccion);
+      line-height: 28px;
+    }
+
+    .orq-pasos,
+    .orq-verificar-bloque,
+    .orq-verificar-campos {
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    .orq-entradas {
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    .orq-pie {
+      margin-top: var(--acetato-e12);
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .orq-entrada {
+      transition: none !important;
+    }
+
+    .orq-entrada:hover {
+      transform: none;
+    }
+  }
+
+  @media (prefers-reduced-transparency: reduce) {
+    .orq-entrada,
+    .orq-verificar-bloque,
+    .orq-aviso-pedidos,
+    .orq-ml-estado,
+    .orq-logo-vista,
+    .q-notification {
+      background: var(--acetato-petalo);
+    }
+  }
+
+  @media (prefers-contrast: more) {
+    .orq-entrada,
+    .orq-verificar-bloque,
+    .orq-logo-vista,
+    .q-notification {
+      border: 2px solid var(--acetato-tinta);
+    }
+
+    .orq-entrada:hover {
+      border-left-color: var(--acetato-fucsia-tinta);
+    }
+  }
+}

@@ -32,9 +32,7 @@ def tarjetas(facturas: list[dict[str, Any]], pedidos: list[dict[str, Any]]) -> N
     )
     with ui.row().classes("w-full gap-3"):
         for titulo, valor in datos:
-            with ui.element("article").classes("orq-entrada w-full").style(
-                "box-shadow: none !important"
-            ):
+            with ui.element("article").classes("orq-entrada acetato-kpi w-full"):
                 ui.label(titulo).classes("orq-bloque-ayuda")
                 ui.label(valor).classes("orq-entrada-numero orq-total")
     ui.label("Total facturado").classes("orq-bloque-ayuda")

@@ -8,6 +8,7 @@ import httpx
 from fastapi import Response
 from nicegui import app, ui
 
+from components.acetato_recursos import color_token, inyectar_recursos
 from components.forms import boton_orquidea, campo_orquidea, mostrar_error
 from components.layout import datos_negocio, montar_layout
 from components.shared import estado_cargando, estado_vacio, sello_estado, tabla_orquidea
@@ -74,142 +75,17 @@ def servir_logo(nombre: str) -> Response:
 
 
 app.colors(
-    primary="#6C2BD9",
-    secondary="#220A3A",
-    accent="#D4157F",
-    positive="#145C45",
-    negative="#9C1B2E",
-    warning="#7A4A00",
-    info="#6C2BD9",
-    dark="#220A3A",
+    primary=color_token("violeta"),
+    secondary=color_token("ciruela"),
+    accent=color_token("fucsia"),
+    positive=color_token("exito"),
+    negative=color_token("alerta"),
+    warning=color_token("alerta"),
+    info=color_token("violeta"),
+    dark=color_token("ciruela"),
 )
-CSS = Path(__file__).parent / "static" / "orquidea.css"
-VERSION = md5(CSS.read_bytes()).hexdigest()[:8]
-ui.add_head_html(
-    f'<link rel="stylesheet" href="/static/orquidea.css?v={VERSION}">', shared=True
-)
-ui.add_head_html(
-    """
-<script>
-  try {
-    if (!sessionStorage.getItem('orq_entrada')) {
-      document.documentElement.classList.add('orq-entrada');
-      sessionStorage.setItem('orq_entrada', '1');
-    }
-  } catch (error) { /* sin sessionStorage: sin animación de entrada */ }
-</script>
-<script>
-  document.addEventListener('DOMContentLoaded', function () {
-    var numero = '';
-    try { numero = sessionStorage.getItem('orq_carrito_count') || ''; } catch (error) { numero = ''; }
-    document.querySelectorAll('.orq-contador-carrito').forEach(function (elemento) {
-      elemento.textContent = numero === '0' ? '' : numero;
-    });
-  });
-</script>
-<script>
-  document.addEventListener('DOMContentLoaded', function () {
-    function contar(elemento) {
-      if (elemento.dataset.orqContado) return;
-      elemento.dataset.orqContado = '1';
-      const valor = elemento.dataset.valor || elemento.textContent.trim();
-      const partes = valor.match(/^([^0-9-]*)(-?[0-9][0-9.,]*)(.*)$/);
-      if (!partes) return;
-      if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-      const prefijo = partes[1];
-      const textoNumero = partes[2];
-      const sufijo = partes[3];
-      const separador = textoNumero.includes('.') ? '.' : (textoNumero.includes(',') ? ',' : '');
-      const decimales = separador ? textoNumero.split(separador).pop().length : 0;
-      const objetivo = Number(textoNumero.replace(/[.,]/g, function (caracter) {
-        return caracter === separador ? '.' : '';
-      }));
-      if (!Number.isFinite(objetivo)) return;
-      const inicio = performance.now();
-      function paso(ahora) {
-        const progreso = Math.min(1, (ahora - inicio) / 520);
-        const actual = objetivo * (1 - Math.pow(1 - progreso, 3));
-        elemento.textContent = prefijo + actual.toFixed(decimales).replace('.', separador || '.') + sufijo;
-        if (progreso < 1) requestAnimationFrame(paso);
-        else elemento.textContent = valor;
-      }
-      requestAnimationFrame(paso);
-    }
-    document.querySelectorAll('.orq-total').forEach(contar);
-    const observador = new MutationObserver(function (cambios) {
-      cambios.forEach(function (cambio) {
-        cambio.addedNodes.forEach(function (nodo) {
-          if (nodo.nodeType !== 1) return;
-          if (nodo.classList.contains('orq-total')) contar(nodo);
-          nodo.querySelectorAll('.orq-total').forEach(contar);
-        });
-      });
-    });
-    observador.observe(document.body, { childList: true, subtree: true });
-  });
-</script>
-<script>
-  (function () {
-    function cerrarSubmenus() {
-      document.querySelectorAll('.orq-menu-boton[aria-expanded="true"]').forEach(function (boton) {
-        boton.setAttribute('aria-expanded', 'false');
-        var submenu = document.getElementById(boton.getAttribute('aria-controls'));
-        if (submenu) submenu.hidden = true;
-      });
-    }
-    function cerrarCajon() {
-      var boton = document.querySelector('.orq-hamburguesa');
-      var cajon = document.getElementById('orq-cajon');
-      if (boton) boton.setAttribute('aria-expanded', 'false');
-      if (cajon) cajon.hidden = true;
-    }
-    document.addEventListener('click', function (evento) {
-      var boton = evento.target.closest('.orq-menu-boton');
-      if (boton) {
-        var abierto = boton.getAttribute('aria-expanded') === 'true';
-        cerrarSubmenus();
-        if (!abierto) {
-          var submenu = document.getElementById(boton.getAttribute('aria-controls'));
-          boton.setAttribute('aria-expanded', 'true');
-          if (submenu) submenu.hidden = false;
-        }
-        evento.stopPropagation();
-        return;
-      }
-      var hamburguesa = evento.target.closest('.orq-hamburguesa');
-      if (hamburguesa) {
-        var abiertoCajon = hamburguesa.getAttribute('aria-expanded') === 'true';
-        cerrarSubmenus();
-        var cajon = document.getElementById('orq-cajon');
-        hamburguesa.setAttribute('aria-expanded', abiertoCajon ? 'false' : 'true');
-        if (cajon) cajon.hidden = abiertoCajon;
-        evento.stopPropagation();
-        return;
-      }
-      if (evento.target.closest('#orq-cajon a')) cerrarCajon();
-      if (!evento.target.closest('.orq-submenu')) cerrarSubmenus();
-    });
-    document.addEventListener('keydown', function (evento) {
-      if (evento.key === 'Escape') {
-        cerrarSubmenus();
-        cerrarCajon();
-        return;
-      }
-      if (evento.key === 'ArrowDown' && evento.target.matches('.orq-menu-boton')) {
-        var submenu = document.getElementById(evento.target.getAttribute('aria-controls'));
-        if (submenu && submenu.hidden) evento.target.click();
-        if (submenu) {
-          var primerEnlace = submenu.querySelector('a');
-          if (primerEnlace) primerEnlace.focus();
-        }
-        evento.preventDefault();
-      }
-    });
-  })();
-</script>
-""",
-    shared=True,
-)
+inyectar_recursos()
+
 
 cliente = ClienteApi()
 
