@@ -1,28 +1,40 @@
 import hashlib
 import os
+from pathlib import Path
 
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 from app.core.constants import API_KEY_ENV
 
+_RAIZ = Path(__file__).resolve().parents[3]
+_BACKEND = Path(__file__).resolve().parents[2]
 
-# Gente, esto lo puse acá para que se guíen de cómo se leen las variables de entorno.
-# En Docker el compose ya manda DATABASE_URL; afuera pueden usar un .env en backend/.
+
+# La URL de Neon se lee solo del entorno: no hay base local por defecto.
+# Se aceptan .env y .env.local; .env.local manda porque se carga al final.
 class Settings(BaseSettings):
-    DATABASE_URL: str = "postgresql+psycopg://factura:factura@localhost:5432/factura"
+    DATABASE_URL: str
     # URL pública base del backend para el QR de verificación de facturas.
-    # pdf.py le agrega /api/v1/verificar/<serie>/<codigo>. En producción se
-    # sobrescribe por entorno/.env con el dominio real.
+    # pdf.py le agrega /api/v1/verificar/<serie>/<codigo>.
     FACTURA_VERIFICACION_BASE_URL: str = "http://localhost:8000"
     # Iteraciones de PBKDF2 para las claves del portal. Solo bajar en pruebas.
     AUTH_PBKDF2_ITERATIONS: int = 600_000
 
-    model_config = SettingsConfigDict(env_file=".env", env_file_encoding="utf-8", extra="ignore")
+    model_config = SettingsConfigDict(
+        env_file=(
+            _RAIZ / ".env",
+            _BACKEND / ".env",
+            _RAIZ / ".env.local",
+            _BACKEND / ".env.local",
+        ),
+        env_file_encoding="utf-8",
+        extra="ignore",
+    )
 
 
 settings = Settings()
 
-# Gente, guardo solo el hash del valor viejo de desarrollo para no dejarlo escrito.
+# Guardo solo el hash del valor viejo de desarrollo para no dejarlo escrito.
 HASH_CLAVE_VIEJA = "0d050a511946337c5a00791a33d6c26a6c852d04a00ddbdb0e7567f447d48415"
 
 
