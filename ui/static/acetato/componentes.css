@@ -749,6 +749,7 @@
     border: 2px solid var(--acetato-violeta-hondo);
     border-radius: var(--acetato-radio-panel);
     background: var(--acetato-vidrio-acceso);
+    backdrop-filter: var(--acetato-desenfoque);
     box-shadow: var(--acetato-sombra-hoja);
     color: var(--acetato-petalo) !important;
     overflow: hidden;

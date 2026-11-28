@@ -47,8 +47,11 @@ def color_token(nombre: str) -> str:
 def _etiquetas() -> str:
     comun = version(*CAPAS, *JS)
     enlaces = [
-        f'<link rel="stylesheet" href="/static/{ruta}?v={comun}">'
-        for ruta in CAPAS
+        "<script>document.documentElement.lang = 'es';</script>",
+        *[
+            f'<link rel="stylesheet" href="/static/{ruta}?v={comun}">'
+            for ruta in CAPAS
+        ],
     ]
     guiones = [
         f'<script defer src="/static/{ruta}?v={comun}"></script>' for ruta in JS

@@ -692,7 +692,20 @@
   }
 
   @media (max-width: 900px) {
-    .acetato-barra,
+    .acetato-barra {
+      position: static;
+      display: block;
+      width: 100%;
+      max-width: none;
+      border: 0;
+      border-radius: 0;
+      background: transparent;
+      backdrop-filter: none;
+      box-shadow: none;
+      transform: none;
+    }
+
+    .acetato-barra-inner,
     .orq-header,
     .orq-nav-escritorio,
     .orq-hamburguesa,
