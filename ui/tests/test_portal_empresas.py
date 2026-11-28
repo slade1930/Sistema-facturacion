@@ -73,6 +73,14 @@ def sesion_portal(monkeypatch):
     return almacen
 
 
+def test_enlace_ver_factura_usa_el_id_de_la_fila():
+    """Vue no interpola dentro de href: el enlace debe unir el valor con :href."""
+    assert "{{ props.value }}" not in facturas.ACCION_FILA
+    assert ":href=\"'/portal/factura-detalle?factura_id=' + props.value\"" in (
+        facturas.ACCION_FILA
+    )
+
+
 def test_token_viaja_en_privadas_y_no_en_publicas():
     vistos: dict[str, dict[str, str | None]] = {"privada": {}, "publica": {}}
 
@@ -435,8 +443,15 @@ async def test_compra_confirma_y_lleva_a_la_factura(monkeypatch, sesion_portal):
 
     destinos: list[str] = []
     vistos: dict[str, Any] = {}
+    api = ApiFalsa()
+    llamadas_cliente: list[int] = []
+
+    def cliente_portal():
+        llamadas_cliente.append(1)
+        return api
+
     monkeypatch.setattr(portal_carrito, "sesion", SesionFalsa())
-    monkeypatch.setattr(auth, "cliente_portal", lambda: ApiFalsa())
+    monkeypatch.setattr(auth, "cliente_portal", cliente_portal)
     monkeypatch.setattr(ui.navigate, "to", lambda destino: destinos.append(destino))
     monkeypatch.setattr(
         portal_carrito,
@@ -458,7 +473,8 @@ async def test_compra_confirma_y_lleva_a_la_factura(monkeypatch, sesion_portal):
         },
     )
 
-    def falso_comprar(api, lineas, clave):
+    def falso_comprar(api_recibida, lineas, clave):
+        assert api_recibida is api
         vistos["lineas"] = lineas
         vistos["clave"] = clave
         return {
@@ -479,6 +495,7 @@ async def test_compra_confirma_y_lleva_a_la_factura(monkeypatch, sesion_portal):
 
     assert vistos["lineas"][0]["producto_id"] == 2
     assert vistos["clave"]
+    assert len(llamadas_cliente) == 1
     assert carrito == []
     assert destinos and destinos[0].startswith("/portal/compra-exitosa?")
     assert "factura_id=8" in destinos[0]

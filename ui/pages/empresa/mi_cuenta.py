@@ -25,6 +25,7 @@ async def pagina_mi_cuenta() -> None:
     if not auth.exigir_sesion():
         return
     montar_portal("Mi cuenta", ruta_activa="/portal/mi-cuenta")
+    api = auth.cliente_portal()
 
     mensajes = ui.column().classes("w-full")
     resultado = ui.column().classes("w-full")
@@ -34,7 +35,7 @@ async def pagina_mi_cuenta() -> None:
     async def cargar() -> None:
         mensajes.clear()
         try:
-            datos = await asyncio.to_thread(consultar, auth.cliente_portal())
+            datos = await asyncio.to_thread(consultar, api)
         except ErrorApi as error:
             resultado.clear()
             mostrar_error(mensajes, error)

@@ -30,6 +30,7 @@ async def pagina_pedidos_empresa() -> None:
     if not auth.exigir_sesion():
         return
     montar_portal("Mis pedidos", ruta_activa="/portal/pedidos")
+    api = auth.cliente_portal()
 
     mensajes = ui.column().classes("w-full")
     resultado = ui.column().classes("w-full")
@@ -61,7 +62,7 @@ async def pagina_pedidos_empresa() -> None:
     async def cargar() -> None:
         mensajes.clear()
         try:
-            datos = await asyncio.to_thread(consultar, auth.cliente_portal())
+            datos = await asyncio.to_thread(consultar, api)
         except ErrorApi as error:
             resultado.clear()
             mostrar_error(mensajes, error)

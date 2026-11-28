@@ -30,7 +30,7 @@ SELLO_FILA = """
 ACCION_FILA = """
 <div>
   <a class="orq-boton orq-boton--texto acetato-campos-accion"
-     href="/portal/factura-detalle?factura_id={{ props.value }}">Ver</a>
+     :href="'/portal/factura-detalle?factura_id=' + props.value">Ver</a>
 </div>
 """
 
@@ -63,6 +63,9 @@ async def pagina_facturas_empresa() -> None:
     if not auth.exigir_sesion():
         return
     montar_portal("Mis facturas", ruta_activa="/portal/facturas")
+    # El token se lee acá, con contexto de página. En una tarea de fondo
+    # app.storage.tab no sabe qué navegador atiende y se perdería la sesión.
+    api = auth.cliente_portal()
 
     mensajes = ui.column().classes("w-full")
     resultado = ui.column().classes("w-full")
@@ -108,7 +111,7 @@ async def pagina_facturas_empresa() -> None:
     async def cargar() -> None:
         mensajes.clear()
         try:
-            datos = await asyncio.to_thread(consultar, auth.cliente_portal())
+            datos = await asyncio.to_thread(consultar, api)
         except ErrorApi as error:
             resultado.clear()
             mostrar_error(mensajes, error)

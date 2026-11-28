@@ -47,6 +47,7 @@ async def pagina_catalogo_empresa() -> None:
     if not auth.exigir_sesion():
         return
     montar_portal("Catálogo de mi sector", ruta_activa="/portal/catalogo")
+    api = auth.cliente_portal()
 
     mensajes = ui.column().classes("w-full")
     carpeta_zone = ui.column().classes("w-full acetato-zona-ofertas")
@@ -92,7 +93,6 @@ async def pagina_catalogo_empresa() -> None:
                 )
 
     async def cargar() -> None:
-        api = auth.cliente_portal()
         mensajes.clear()
         productos.clear()
         with productos:
@@ -123,7 +123,6 @@ async def pagina_catalogo_empresa() -> None:
     async def filtrar() -> None:
         seleccion = categoria.value
         id_categoria = int(seleccion) if seleccion not in (None, "") else None
-        api = auth.cliente_portal()
         mensajes.clear()
         try:
             datos = await asyncio.to_thread(

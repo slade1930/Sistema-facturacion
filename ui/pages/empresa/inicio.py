@@ -48,6 +48,7 @@ async def pagina_inicio() -> None:
 
     nombre = auth.nombre_empresa()
     montar_portal(f"Hola, {nombre}" if nombre else "Mi portal", ruta_activa="/portal/inicio")
+    api = auth.cliente_portal()
 
     mensajes = ui.column().classes("w-full")
     cifras_zone = ui.column().classes("w-full acetato-zona-cifras")
@@ -71,7 +72,6 @@ async def pagina_inicio() -> None:
     )
 
     async def cargar() -> None:
-        api = auth.cliente_portal()
         _ = api.client  # una sola conexión para las cuatro consultas
         try:
             historial, pedidos, productos, sugerencias = await asyncio.gather(
