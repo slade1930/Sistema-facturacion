@@ -6,6 +6,7 @@ from urllib.parse import quote, urlencode
 
 import httpx
 from fastapi import Response
+from fastapi.responses import RedirectResponse
 from nicegui import app, ui
 
 from components.acetato_recursos import color_token, inyectar_recursos
@@ -142,7 +143,13 @@ def _ticket_ultima(factura: dict) -> None:
             ).classes("orq-boton orq-boton--texto")
 
 
-@ui.page("/")
+@app.get("/", include_in_schema=False)
+def raiz_a_login():
+    """La raíz entra directo al portal; la portada sigue en /inicio."""
+    return RedirectResponse(url="/login", status_code=307)
+
+
+@ui.page("/inicio")
 def inicio() -> None:
     montar_layout()
 

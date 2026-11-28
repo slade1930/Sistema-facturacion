@@ -22,3 +22,4 @@ backend/ml_models/*.pt
 !backend/app/ml/datasets/generados/*.csv
 .neon/
 node_modules/
+.gstack/
