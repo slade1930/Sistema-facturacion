@@ -113,6 +113,11 @@ def _subir_imagen(
         db.commit()
     except Exception:
         db.rollback()
+        # La imagen ya quedó en Cloudinary: se borra para no dejar huérfanos.
+        try:
+            cloudinary_service.eliminar_imagen(resultado["public_id"])
+        except Exception:
+            pass
         raise
     db.refresh(entidad)
 
