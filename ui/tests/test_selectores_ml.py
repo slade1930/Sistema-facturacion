@@ -275,6 +275,7 @@ async def test_empresa_nueva_envia_sector_sin_empresa_id(monkeypatch):
     ) as user:
         await user.open("/")
         empresa = _selector(user, "Empresa")
+        await _esperar_opcion(empresa, "Empresa nueva de sector: Tecnología")
         assert "Empresa nueva de sector: Tecnología" in _etiquetas(empresa)
 
         with user.client:
