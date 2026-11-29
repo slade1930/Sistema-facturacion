@@ -310,6 +310,80 @@ def test_recomendaciones_admin_excluye_productos_sin_stock(
     assert [item["producto_id"] for item in datos["resultado"]["recomendaciones"]] == [1]
 
 
+def test_opciones_ml_se_filtran_segun_el_rol(
+    client: TestClient, db: Session, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from app.services import ml_ui
+
+    empresa = next(_empresa(client, uuid4().hex[:6]))
+    vistos: list[int | None] = []
+
+    def capturar(db: Session, *, cliente_id: int | None = None) -> dict:
+        vistos.append(cliente_id)
+        return {"categorias": [], "productos": [], "empresas": []}
+
+    monkeypatch.setattr(ml_ui, "opciones_ml", capturar)
+
+    portal = client.get(
+        "/api/v1/ml/opciones", headers=empresa["headers"]
+    )
+    admin = client.get("/api/v1/ml/opciones")
+    assert portal.status_code == 200, portal.text
+    assert admin.status_code == 200, admin.text
+    assert vistos == [empresa["cliente_id"], None]
+
+
+def test_asistente_guiado_respeta_rol_y_parametros(
+    client: TestClient, db: Session
+) -> None:
+    from datetime import date
+
+    propio = next(_empresa(client, uuid4().hex[:6]))
+    ajeno = next(_empresa(client, uuid4().hex[:6]))
+    anio = date.today().year
+    _factura(db, propio["cliente_id"], propio["nombre"], "100.00")
+    _factura(db, ajeno["cliente_id"], ajeno["nombre"], "999.00")
+
+    ruta = "/api/v1/ml/asistente/consultar-guiada"
+    cuerpo = {
+        "intencion": "ventas_por_mes",
+        "parametros": {"anio": anio, "empresa_id": ajeno["cliente_id"]},
+    }
+    portal = client.post(ruta, headers=propio["headers"], json=cuerpo)
+    assert portal.status_code == 200, portal.text
+    assert portal.json()["resultado"]["total"] == "100.00"
+    assert portal.json()["resultado"]["intencion"] == "ventas_por_mes"
+
+    administrador = client.post(ruta, json=cuerpo)
+    assert administrador.status_code == 200, administrador.text
+    assert administrador.json()["resultado"]["total"] == "999.00"
+
+    bloqueada = client.post(
+        ruta,
+        headers=propio["headers"],
+        json={"intencion": "facturas_en_revision", "parametros": {}},
+    )
+    assert bloqueada.status_code == 200, bloqueada.text
+    assert bloqueada.json()["evaluado"] is False
+    assert bloqueada.json()["resultado"]["datos"] == []
+
+    desconocida = client.post(
+        ruta,
+        headers=propio["headers"],
+        json={"intencion": "no_existe", "parametros": {}},
+    )
+    assert desconocida.status_code == 422, desconocida.text
+
+    sin_empresa = client.post(
+        ruta,
+        json={
+            "intencion": "ventas_por_cliente",
+            "parametros": {"empresa_id": 999999},
+        },
+    )
+    assert sin_empresa.status_code == 404, sin_empresa.text
+
+
 def test_reentrenar_no_toca_el_estado_de_las_facturas(
     client: TestClient, db: Session, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -329,11 +403,48 @@ def test_reentrenar_no_toca_el_estado_de_las_facturas(
     for _ in range(40):
         consulta = client.get(f"/api/v1/admin/ml/reentrenar/{trabajo['job_id']}")
         assert consulta.status_code == 200, consulta.text
-        if consulta.json()["estado"] != "en_curso":
+        if consulta.json()["estado"] not in {"pendiente", "en curso"}:
             break
         time.sleep(0.05)
     assert consulta.json()["estado"] == "completado"
     assert factura.estado == estado_antes
+
+
+def test_recomendaciones_entregan_origen_en_espanol(
+    db: Session, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from app.services import ml_ui, recomendaciones_frio
+
+    monkeypatch.setattr(
+        ml_ui.recomendaciones_api,
+        "get_recomendaciones",
+        lambda **kwargs: {
+            "evaluado": True,
+            "modelo": "recomendaciones_autoencoder",
+            "resultado": {
+                "recomendaciones": [
+                    {"producto_id": 77, "fuente": "autoencoder", "puntaje": 0.9}
+                ]
+            },
+        },
+    )
+    monkeypatch.setattr(
+        recomendaciones_frio, "productos_disponibles", lambda db, ids: set(ids)
+    )
+
+    respuesta = ml_ui.recomendaciones_para_admin(
+        db, empresa_id=None, sector=None, producto_ids=[], n=1
+    )
+    item = respuesta["resultado"]["recomendaciones"][0]
+    assert item["origen"] == "historial propio"
+    assert item["razon"] == "Basado en tus pedidos anteriores"
+
+    nueva = ml_ui.recomendaciones_para_admin(
+        db, empresa_id=None, sector="tecnologia", producto_ids=[], n=1
+    )
+    item_nuevo = nueva["resultado"]["recomendaciones"][0]
+    assert item_nuevo["origen"] == "sector"
+    assert item_nuevo["razon"] == "Lo piden empresas de tu sector"
 
 
 def test_modelos_desconocidos_se_rechazan(client: TestClient) -> None:
