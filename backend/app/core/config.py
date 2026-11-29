@@ -20,6 +20,13 @@ class Settings(BaseSettings):
     # Iteraciones de PBKDF2 para las claves del portal. Solo bajar en pruebas.
     AUTH_PBKDF2_ITERATIONS: int = 600_000
 
+    # Recomendaciones de arranque en frío. Valores por defecto productivos;
+    # se pueden ajustar en .env.local sin tocar código ni subir secretos.
+    MIN_EMPRESAS: int = 3  # empresas distintas para usar un ranking agregado
+    K: int = 5  # peso del historial propio = pedidos / (pedidos + K)
+    DECAIMIENTO_DIAS: int = 90  # semivida de un pedido en el puntaje por sector
+    VENTANA_DIAS: int = 365  # antigüedad máxima que entra al ranking
+
     model_config = SettingsConfigDict(
         env_file=(
             _RAIZ / ".env",

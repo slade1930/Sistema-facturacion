@@ -1351,4 +1351,30 @@
     align-self: flex-start;
     max-width: 100%;
   }
+
+  .acetato-recomendaciones {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    align-items: start;
+  }
+
+  .acetato-recomendacion {
+    min-width: 0;
+    padding: var(--acetato-e3);
+    border: var(--acetato-borde);
+    border-radius: var(--acetato-radio-panel);
+    background: var(--acetato-lila-hielo);
+  }
+
+  .acetato-recomendacion-razon {
+    color: var(--acetato-tinta) !important;
+    font-size: var(--acetato-tamano-dato) !important;
+    font-weight: 700 !important;
+  }
+
+  .acetato-recomendacion-origen {
+    color: var(--acetato-anulada) !important;
+    font-size: var(--acetato-tamano-micro) !important;
+    text-transform: uppercase;
+  }
 }
