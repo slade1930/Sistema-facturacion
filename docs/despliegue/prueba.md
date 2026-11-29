@@ -1,4 +1,4 @@
-# Pruebas 
+# Pruebas
 
 Explicación de cómo ejecutar las pruebas automatizadas del backend del sistema de facturación, dónde se encuentran organizadas y qué requisitos necesitan para ejecutarse correctamente.
 
@@ -24,13 +24,13 @@ Entre las dependencias principales se encuentran SQLAlchemy, Alembic, psycopg y 
 
 Las pruebas se encuentran dentro de `backend/tests/`, organizadas de la siguiente manera:
 
-- backend/tests/models/ 
+- backend/tests/models/
 - backend/tests/services/
 - backend/tests/conftest.py
 - backend/tests/api/
 - backend/tests/ml/
-- backend/tests/fixtures/ 
-  
+- backend/tests/fixtures/
+
 ### Pruebas de modelos
 
 La carpeta `models/` contiene pruebas relacionadas con los modelos y el acceso a la base de datos.

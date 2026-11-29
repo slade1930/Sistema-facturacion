@@ -15,13 +15,13 @@ El sistema usa PostgreSQL con las tablas base y las nuevas tablas de seguridad e
 ## Nuevas Tablas (Inventario)
 *   `inventario`: Stock actual y stock mínimo por producto.
 *   `movimiento_inventario`: Historial de entradas, salidas y ajustes de stock, vinculado a facturas y cuentas.
-  
+
 ## Seguimiento de anomalías y trabajos de ML
 
 *   `ml_revision_anomalia`: Registra las revisiones humanas de las anomalías detectadas por ML, incluyendo el estado, la cuenta responsable, las observaciones y la fecha.
 
 *   `ml_jobs`: Almacena los trabajos de aprendizaje automático, incluyendo su estado, progreso, modelos, resultados y posibles errores.
-  
+
 ## Los 5 ENUM (Valores exactos extraídos del código)
 *   `condicion_pago`: `contado`, `credito`
 *   `estado` (de factura): `emitida`, `anulada`, `en_revision`
@@ -53,7 +53,7 @@ El sistema usa PostgreSQL con las tablas base y las nuevas tablas de seguridad e
 
 ## Migraciones
 El proyecto cuenta con **10 migraciones** registradas en `backend/alembic/versions/`:
-1. `0001_inicial.py` - **Estructura inicial:** crea las tablas principales para la configuración del negocio, productos, facturas, clientes y pedidos B2B. 
+1. `0001_inicial.py` - **Estructura inicial:** crea las tablas principales para la configuración del negocio, productos, facturas, clientes y pedidos B2B.
 2. `0002_correcciones_fidelidad_original.py` - **Correcciones de estructura:** ajusta los tipos de datos, valores predeterminados, restricciones y relaciones entre tablas.
 3. `0003_anomalias_factura` - **Anomalías en facturas:** agrega el estado en_revision y los campos para registrar la puntuación y el motivo de las anomalías.
 4. `0004_en_revision_factura.py`  **Revisión de facturas:** incorpora el campo booleano en_revision para indicar si una factura requiere revisión.
@@ -63,5 +63,5 @@ El proyecto cuenta con **10 migraciones** registradas en `backend/alembic/versio
 8. `0008_sectores_recomendaciones.py` - **Sectores empresariales:** amplía los sectores empresariales disponibles.
 9. `0009_revision_anomalias_ml.py` - **Revisión de anomalías:** registra la revisión de anomalías detectadas por ML.
 10. `0010_trabajos_ml.py` - **Trabajos de aprendizaje automático:** registra el estado y progreso de trabajos de ML.
-   
+
 Solo el Equipo 1 crea nuevas migraciones.

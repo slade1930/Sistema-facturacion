@@ -60,7 +60,7 @@ La primera ejecución puede tardar unos minutos mientras Docker descarga las im�
 - db: base de datos PostgreSQL.
 - backend: API desarrollada con FastAPI.
 - ui: interfaz de usuario.
-  
+
 Este comando construye las imágenes necesarias e inicia los servicios definidos en el archivo `docker-compose.yml`.
 
 La primera ejecución puede tardar unos minutos mientras Docker descarga las imágenes e instala las dependencias.

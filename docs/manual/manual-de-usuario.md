@@ -3,7 +3,7 @@
 Bienvenido al manual del Sistema de Facturación Orquídea. Esta guía explica cómo usar el portal para gestionar tus facturas, catálogo y pedidos.
 
 ## 1. Pantalla Principal (Inicio)
-Al entrar a la aplicación (`http://localhost:8080`), verás la pantalla de bienvenida con el mensaje **"Tu facturación, en orden"**. 
+Al entrar a la aplicación (`http://localhost:8080`), verás la pantalla de bienvenida con el mensaje **"Tu facturación, en orden"**.
 *   Si es tu primera vez, el sistema dirá: *"Todavía no emitiste facturas. Cuando emitas una, aparece acá"*.
 *   En la parte inferior verás accesos directos a las tareas más comunes: *Emitir una factura, Revisar las emitidas, Armar un pedido y Ver productos*.
 *   En el menú superior encontrarás: **Facturación, Catálogo, Pedidos, Consultar y Negocio**.

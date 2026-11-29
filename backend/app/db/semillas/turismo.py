@@ -192,7 +192,7 @@ BLOQUES = {
     },
 
     # LUIS_CASTILLO — objetivo: 4 productos.
-    
+
     "LUIS_CASTILLO": {
         "categorias": [
             {

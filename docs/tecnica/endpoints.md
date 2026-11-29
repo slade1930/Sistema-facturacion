@@ -13,7 +13,7 @@ Archivos ubicados en `endpoints/catalogo/`:
 ## 2. Módulo de Facturación (`/facturacion`)
 Archivos ubicados en `endpoints/facturacion/`:
 
-*   **`facturas.py`**: 
+*   **`facturas.py`**:
     *   `POST /facturas`: Crea una factura, genera el número de serie, aplica los totales (ITBMS) y el código de verificación HMAC.
     *   `GET /facturas/{factura_id}`: Consulta una factura.
     *   `POST /facturas/{factura_id}/anular`: Anula la factura (cambio de estado).
@@ -21,7 +21,7 @@ Archivos ubicados en `endpoints/facturacion/`:
 *   **`historial.py`**: `GET /historial` para listar facturas con filtros (estado, fechas, cliente) y paginación.
 *   **`configuracion.py`**: `GET`, `PUT` y `POST /logo` para la configuración del negocio (colores, logo, datos bancarios).
 *   **`pdf.py`**: `GET /facturas/{factura_id}/pdf` para generar y descargar el PDF de la factura.
-*   **`pedidos.py`**: 
+*   **`pedidos.py`**:
     *   `GET /pedidos`: Lista pedidos con paginación.
     *   `GET /pedidos/por-facturar`: Lista pedidos pendientes que no tienen factura.
     *   `POST /pedidos/{pedido_id}/facturar`: Convierte un pedido B2B en factura.
