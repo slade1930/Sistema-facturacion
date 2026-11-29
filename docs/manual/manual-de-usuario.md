@@ -1,29 +1,44 @@
-# Manual de Usuario
+# Manual de Usuario: Sistema Orquídea
 
-La interfaz propia ya está disponible en http://localhost:8080 (NiceGUI). Desde ahí se usan facturas, historial, catálogo, pedidos, configuración y verificación. Para probar endpoints directamente podés usar Swagger UI en http://localhost:8000/docs.
+Bienvenido al manual del Sistema de Facturación Orquídea. Esta guía explica cómo usar el portal para gestionar tus facturas, catálogo y pedidos.
 
-Las rutas `/api/v1` piden la cabecera `X-API-Key` con el valor definido en `.env`. `/health` y `/api/v1/verificar/{numero_serie}/{codigo}` son públicas.
+## 1. Pantalla Principal (Inicio)
+Al entrar a la aplicación (`http://localhost:8080`), verás la pantalla de bienvenida con el mensaje **"Tu facturación, en orden"**. 
+*   Si es tu primera vez, el sistema dirá: *"Todavía no emitiste facturas. Cuando emitas una, aparece acá"*.
+*   En la parte inferior verás accesos directos a las tareas más comunes: *Emitir una factura, Revisar las emitidas, Armar un pedido y Ver productos*.
+*   En el menú superior encontrarás: **Facturación, Catálogo, Pedidos, Consultar y Negocio**.
 
-## Facturas
+## 2. Catálogo de Productos (Ver productos)
+1. Haz clic en **"Catálogo"** en el menú superior o en la tarjeta **"Ver productos"**.
+2. Verás una lista de productos con su imagen, nombre, SKU, y los precios por **Caja** y por **Unidad**.
+3. Para agregar un producto a tu compra:
+   *   Selecciona la presentación (ej. "Caja") en el menú desplegable.
+   *   Escribe la cantidad deseada.
+   *   Haz clic en el botón morado **"Añadir al carrito"**.
 
-1. `POST /api/v1/facturas` crea la factura y devuelve su `id`, `numero_serie` y `codigo_verificacion`.
-2. `GET /api/v1/facturas/{factura_id}/pdf` descarga el PDF con logo y QR.
-3. `POST /api/v1/facturas/{factura_id}/duplicar` genera otra factura a partir de una existente.
-4. `POST /api/v1/facturas/{factura_id}/anular` la anula sin borrarla.
-5. `GET /api/v1/historial` lista las facturas.
+## 3. Armar un Pedido (Carrito)
+1. A medida que añadas productos, el sistema irá sumando el total.
+2. Puedes revisar tu pedido haciendo clic en **"Pedidos"** en el menú.
+3. Ahí podrás confirmar la compra y generar la orden.
 
-## Verificación
+## 4. Emitir una Factura
+1. Haz clic en el botón morado **"Emitir factura"** (arriba a la derecha) o en la tarjeta **"Emitir una factura"**.
+2. Llena los datos del cliente (nombre, RUC, etc.).
+3. El sistema generará automáticamente el número de serie (FAC-AAAA-0001) y calculará el ITBMS si corresponde.
+4. Podrás descargar el PDF con el código QR de verificación.
 
-El QR de la factura apunta a `GET /api/v1/verificar/{numero_serie}/{codigo}`. Si devuelve `"valida": true`, la factura es auténtica.
+## 5. Revisar Facturas Emitidas (Historial)
+1. Haz clic en **"Facturación"** > **"Revisar las emitidas"** (o la tarjeta correspondiente).
+2. Verás una lista de todas las facturas generadas.
+3. Desde ahí podrás:
+   *   Descargar el PDF.
+   *   Duplicar una factura.
+   *   Anular una factura (sin borrarla del sistema).
 
-## Catálogo y configuración
+## 6. Verificar una Factura (QR)
+1. Escanea el código QR que aparece en el PDF de la factura.
+2. El sistema abrirá una página de verificación y te mostrará si la factura es válida, los datos del cliente y el total.
 
-- `GET /api/v1/productos` y `GET /api/v1/categorias`: consultar el catálogo; `GET /api/v1/catalogo/buscar`: buscar productos.
-- Altas y cambios: `POST`/`PUT` en `/api/v1/productos` y `/api/v1/categorias`. Las bajas lógicas son `DELETE /api/v1/productos/{producto_id}`.
-- `GET`/`PUT /api/v1/configuracion`: datos de la empresa; `POST /api/v1/configuracion/logo`: subir el logo del PDF.
-
-## Pedidos B2B
-
-- `POST /api/v1/pedidos` crea el pedido.
-- `GET /api/v1/pedidos/por-facturar` lista los pendientes.
-- `POST /api/v1/pedidos/{pedido_id}/facturar` genera la factura del pedido.
+## 7. Mi Cuenta / Negocio
+1. Haz clic en **"Negocio"** en el menú superior.
+2. Desde ahí puedes configurar los datos de tu empresa: nombre, RUC, logo, colores de la factura y datos bancarios.

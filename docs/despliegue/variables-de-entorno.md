@@ -31,6 +31,8 @@ Fuera de Docker, el backend lee `.env.local` desde la raíz o desde `backend/`.
 | `FACTURA_HMAC_KEY` | Firma de los códigos de verificación de facturas. | `cambia_esta_clave` |
 | `API_KEY` | Encabezado `X-API-Key` de la API. | `cambia_esta_clave` |
 | `FACTURA_VERIFICACION_BASE_URL` | URL pública base para el QR. | `http://localhost:8000` |
+| `BACKEND_URL` | URL base del backend que usa la interfaz. | `http://localhost:8000` |
+| `UI_PORT` | Puerto en el que se publica la interfaz NiceGUI. | `8080` |
 | `UI_STORAGE_SECRET` | Secreto propio del almacenamiento de la pestaña de la interfaz. | `cambia_este_valor` |
 | `MIN_EMPRESAS` | Empresas distintas mínimas para usar un ranking agregado. | `3` |
 | `K` | Peso del historial propio: pedidos / (pedidos + K). | `5` |
@@ -39,4 +41,27 @@ Fuera de Docker, el backend lee `.env.local` desde la raíz o desde `backend/`.
 
 Las cuatro variables de recomendaciones son opcionales: si no las definís, se usan los valores por defecto que se muestran arriba. Se pueden ajustar en `.env.local` sin tocar código.
 
-El servicio `db` de Docker sigue existiendo solo con el perfil `local-db` para pruebas aisladas. Para usarlo hace falta `docker compose --profile local-db up db` y una `DATABASE_URL` distinta; el flujo normal ya no lo necesita.
+El servicio `db` de Docker sigue existiendo solo con el perfil `local-db` para pruebas aisladas. Para usarlo hace falta `docker compose --profile local-db up db` y una `DATABASE_URL` distinta; el flujo compartido ya no lo necesita.
+
+## Variables del perfil `local-db`
+
+Si levantás PostgreSQL solo para pruebas aisladas, Compose usa estos valores:
+
+| Variable | Para qué sirve | Ejemplo falso |
+|---|---|---|
+| `POSTGRES_USER` | Usuario de PostgreSQL en el contenedor local. | `factura` |
+| `POSTGRES_PASSWORD` | Contraseña del usuario local. | `factura` |
+| `POSTGRES_DB` | Nombre de la base local. | `factura` |
+
+Con ese perfil, `DATABASE_URL` usa `db` como host dentro de Compose y `localhost` cuando el backend corre fuera de Docker. En el flujo compartido se usa la URL de Neon de la tabla anterior.
+
+## Seguridad de las claves
+
+`FACTURA_HMAC_KEY` firma y verifica los códigos de las facturas. `API_KEY` autentica las solicitudes a la API mediante el encabezado `X-API-Key`. Cada desarrollador debe configurar sus propios valores en `.env.local`.
+
+**Advertencias de seguridad:**
+
+- Nunca subas la clave real al repositorio.
+- No compartas claves secretas públicamente.
+- El valor incluido en `.env.example` es solamente ilustrativo.
+- Para un entorno real utilizá una clave larga, aleatoria y privada.
