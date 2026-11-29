@@ -17,8 +17,11 @@ Para ejecutar las pruebas se necesitan:
 
 - Docker y Docker Compose.
 - Las dependencias especificadas en backend/requirements.txt, entre ellas pytest 9.2.0.
+-  Una base de datos PostgreSQL dedicada exclusivamente a las pruebas.
 
 Entre las dependencias principales se encuentran SQLAlchemy, Alembic, psycopg y pytest.
+
+**Importante:** las pruebas no deben ejecutarse contra la base de datos de trabajo ni contra la base compartida de Neon. El proyecto exige utilizar una base de datos independiente mediante la variable `TEST_DATABASE_URL`.
 
 ## Ubicación de las pruebas
 
@@ -26,10 +29,10 @@ Las pruebas se encuentran dentro de `backend/tests/`, organizadas de la siguient
 
 - backend/tests/models/ 
 - backend/tests/services/
-- backend/tests/conftest.py
 - backend/tests/api/
+- backend/tests/fixtures/
 - backend/tests/ml/
-- backend/tests/fixtures/ 
+- backend/tests/conftest.py
   
 ### Pruebas de modelos
 
@@ -59,17 +62,15 @@ Se verifican la estructura de los módulos de ML, las dependencias del entorno, 
 
 El directorio fixtures/ contiene archivos SQL para preparar datos de prueba. El archivo `usuarios_prueba.sql` registra una cuenta de administrador y una cuenta de empresa, junto con su cliente B2B asociado. También permite cargar los registros sin duplicarlos y actualiza los contadores de identificadores de la base de datos.
 
-Para cargar estos usuarios en PostgreSQL:
-```bash
-docker compose exec -T db psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" \
-  < backend/tests/fixtures/usuarios_prueba.sql
-```
+Este archivo es un recurso adicional para preparar datos de prueba cuando sean necesarios. No se ejecuta automáticamente al iniciar pytest.
 
 ### Archivo conftest.py
 
 El archivo `conftest.py` contiene configuración compartida para pytest.
 
-Agrega la carpeta `backend/` a la ruta de búsqueda de Python para que las pruebas puedan importar los módulos de la aplicación. Y registra la marca `integration`, utilizada para identificar pruebas de integración que requieren `DATABASE_URL`, y establece claves de prueba para la autenticación mediante API Key y la verificación HMAC cuando estas variables no están definidas en el entorno.
+Agrega la carpeta `backend/` a la ruta de búsqueda de Python para que las pruebas puedan importar los módulos de la aplicación. Y registra la marca `integration`,y establece claves de prueba para la autenticación mediante API Key y la verificación HMAC cuando estas variables no están definidas en el entorno.
+
+Una de sus funciones principales es validar que exista `TEST_DATABASE_URL` y que apunte a una base de datos dedicada a pruebas. Para evitar modificaciones accidentales en la base de trabajo, reemplaza las variables `DATABASE_URL` y `DATABASE_URL_UNPOOLED` por la dirección de la base de pruebas antes de importar la aplicación.
 
 ## Cómo ejecutar las pruebas con Docker
 
@@ -80,24 +81,57 @@ Para ejecutar las pruebas, primero es necesario tener Docker Desktop iniciado y 
 Ejecutar:
 
 ```bash
-docker compose up -d --build
+docker compose --env-file .env.local up -d --build
 ```
 
 Este comando construye las imágenes necesarias e inicia los servicios definidos en Docker Compose.
 
-### Paso 2. Ejecutar pytest
+El servicio PostgreSQL definido en `docker-compose.yml` está bajo el perfil opcional `local-db`, por lo que no se inicia automáticamente. Para las pruebas se utiliza una base de datos local independiente.
+
+### Paso 2. Preparar la base de datos de pruebas
 
 Ejecutar el siguiente comando:
 
 ```bash
-docker compose exec backend pytest -v
+bash scripts/preparar_db_pruebas.sh
 ```
 
-Este comando ejecuta pytest dentro del contenedor `backend`.
+Por defecto, el script utiliza los siguientes valores:
+
+- Contenedor: `factura-ml-test-db`
+- Puerto publicado: `55432`
+- Usuario: `factura`
+- Base de datos: `factura_test`
+
+Al finalizar, el script indica que la base de datos está lista y muestra una dirección de conexión para utilizar como `TEST_DATABASE_URL`.
+
+**Importante:** al ejecutar las pruebas dentro del contenedor `backend`, se debe utilizar `host.docker.internal` como host para acceder a PostgreSQL desde Docker Desktop.
+
+### Paso 3. Aplicar las migraciones a la base de pruebas
+
+Antes de ejecutar pytest, es necesario crear el esquema de la base de pruebas mediante las migraciones de Alembic.
+
+Desde la raíz del proyecto, ejecutar:
+
+```bash
+docker compose --env-file .env.local exec -e DATABASE_URL="postgresql+psycopg://factura:factura@host.docker.internal:55432/factura_test" -e DATABASE_URL_UNPOOLED="postgresql+psycopg://factura:factura@host.docker.internal:55432/factura_test" backend alembic upgrade head
+```
+
+Este comando aplica las migraciones sobre la base local `factura_test`, sin utilizar la base de trabajo configurada en `.env.local`
+
+### Paso 4. Ejecutar pytest
+
+Una vez preparada la base de datos y aplicado el esquema, ejecutar:
+
+```bash
+docker compose --env-file .env.local exec -e TEST_DATABASE_URL="postgresql+psycopg://factura:factura@host.docker.internal:55432/factura_test" backend pytest -v
+```
+
+Este comando ejecuta pytest dentro del contenedor `backend` y proporciona la variable `TEST_DATABASE_URL` requerida por `conftest.py`.
 
 La opción `-v` muestra los nombres de las pruebas y sus resultados.
 
-### Paso 3. Revisar los resultados
+### Paso 5. Revisar los resultados
 
 Al finalizar, pytest muestra un resumen de las pruebas ejecutadas.
 
@@ -111,37 +145,33 @@ Al finalizar, pytest muestra un resumen de las pruebas ejecutadas.
 
 Algunas pruebas necesitan conectarse a PostgreSQL para comprobar el funcionamiento de la base de datos.
 
-Por ejemplo, en `backend/tests/models/test_conexion.py` se encuentra la siguiente condición:
+Por ejemplo, en `backend/tests/models/test_conexion.py` se encuentra una prueba de integración que utiliza la marca `integration` y la condición `skipif` para comprobar si existe `DATABASE_URL`.
 
-```python
-@pytest.mark.integration
-@pytest.mark.skipif(
-    not os.getenv("DATABASE_URL"),
-    reason="Sin DATABASE_URL"
-)
-def test_conexion_postgres():
-    with get_engine().connect() as conexion:
-        assert conexion.execute(text("SELECT 1")).scalar_one() == 1
-```
+Sin embargo, antes de ejecutar las pruebas, el archivo `backend/tests/conftest.py` exige que esté definida `TEST_DATABASE_URL` y que apunte a una base dedicada. Si esta variable no está definida o la dirección no cumple las condiciones de seguridad, pytest detiene la ejecución.
 
-La condición `skipif` indica que pytest debe omitir esta prueba cuando la variable de entorno `DATABASE_URL` no está definida.
+Cuando la conexión está correctamente configurada, `conftest.py` reemplaza las variables de conexión de la aplicación por la dirección de la base de pruebas.
 
-Cuando esto ocurre, la prueba aparece como `SKIPPED`, con el motivo `Sin DATABASE_URL`. Esto no significa que haya fallado, sino que no se ejecutó porque no se cumplió el requisito de conexión.
+### Diferencia entre DATABASE_URL y TEST_DATABASE_URL
 
-### DATABASE_URL dentro de Docker
+- `DATABASE_URL`: dirección de conexión utilizada normalmente por el backend para acceder a la base de datos del sistema.
+- `TEST_DATABASE_URL`: dirección exclusiva que debe utilizarse al ejecutar las pruebas automatizadas.
 
-En la configuración de Docker Compose, el backend recibe la variable `DATABASE_URL` para conectarse al servicio de PostgreSQL.
+Para evitar que las pruebas modifiquen información real, se debe utilizar siempre una base de datos independiente cuyo nombre incluya `test` o `prueba`.
 
-La dirección utiliza el nombre del servicio `db` como host:
+En el procedimiento con Docker Desktop, la dirección de conexión utilizada para las pruebas es:
 
 ```env
-DATABASE_URL=postgresql+psycopg://factura:factura@db:5432/factura
+TEST_DATABASE_URL=postgresql+psycopg://factura:factura@host.docker.internal:55432/factura_test
 ```
 
-Si se ejecuta el backend directamente fuera de Docker, la dirección de conexión debe utilizar `localhost` cuando PostgreSQL está publicado en el equipo local:
+La base de datos debe estar disponible y tener las migraciones aplicadas antes de ejecutar pytest.
 
-```env
-DATABASE_URL=postgresql+psycopg://factura:factura@localhost:5432/factura
+## Detener el contenedor de pruebas
+
+Cuando se hayan terminado las pruebas, se puede detener el contenedor PostgreSQL independiente con:
+
+```bash
+docker stop factura-ml-test-db
 ```
 
-Por tanto, las pruebas que requieren PostgreSQL necesitan que `DATABASE_URL` esté definida en el entorno del proceso que ejecuta pytest y que la base de datos esté disponible.
+El contenedor y sus datos se conservan para poder volver a iniciarlo posteriormente mediante el script `scripts/preparar_db_pruebas.sh`.
