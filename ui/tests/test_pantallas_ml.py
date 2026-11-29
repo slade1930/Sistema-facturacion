@@ -8,7 +8,7 @@ from typing import Any
 
 import pytest
 from nicegui import ui
-from nicegui.testing import User, user_simulation
+from nicegui.testing import user_simulation
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
@@ -96,16 +96,6 @@ def sesion_portal(monkeypatch):
         return None
 
     monkeypatch.setattr(auth, "conectar", conectar, raising=False)
-
-
-def _establecer_input(user: User, etiqueta: str, valor: str) -> None:
-    elemento = next(
-        elemento
-        for elemento in user.find(ui.input).elements
-        if elemento.props.get("label") == etiqueta
-    )
-    with user.client:
-        elemento.value = valor
 
 
 def test_ayudas_ml_no_muestran_valores_invalidos():
@@ -210,40 +200,73 @@ async def test_portal_pronostico_muestra_sus_cifras_y_fuente(
 
 
 @pytest.mark.anyio
-async def test_portal_asistente_fuerza_el_endpoint_del_portal(
+async def test_portal_asistente_usa_el_endpoint_guiado_y_sus_datos(
     monkeypatch, sesion_portal
 ):
+    from components import asistente_guiado
+
     api = ApiFalsa(
         {
             "/api/v1/ml/estado": ESTADO,
-            "/api/v1/portal/ml/asistente/consultar": {
+            "/api/v1/ml/opciones": {
+                "categorias": [],
+                "productos": [],
+                "empresas": [],
+            },
+            "/api/v1/ml/asistente/consultar-guiada": {
                 "evaluado": True,
                 "modelo": "asistente",
                 "resultado": {
-                    "intencion": "compras",
-                    "confianza": 0.9,
-                    "respuesta": "Tu próxima compra conviene revisar aceite.",
-                    "datos": [{"producto": "Aceite"}],
+                    "intencion": "ventas_por_mes",
+                    "confianza": None,
+                    "respuesta": "Facturaste 125.50 en noviembre.",
+                    "datos": [{"mes": "11", "total": "125.50"}],
                 },
             },
         }
     )
     monkeypatch.setattr(auth, "cliente_portal", lambda: api, raising=False)
+    monkeypatch.setattr(asistente_guiado, "_almacen_usuario", lambda: {})
 
     async with user_simulation(root=portal_asistente.pagina_asistente) as user:
         await user.open("/")
-        await user.should_see("Escribe una pregunta para ver una sugerencia.")
-        _establecer_input(user, "Tu pregunta", "¿Qué debo pedir?")
+        await user.should_see("Ventas por mes")
+        await user.should_not_see("Facturas en revisión")
+        user.find(kind=ui.button, content="Ventas por mes").click()
         user.find(kind=ui.button, content="Consultar").click()
-        await user.should_see("Tu próxima compra conviene revisar aceite.")
-        await user.should_see("Aceite")
+        await user.should_see("Entendí tu pregunta como: Ventas por mes")
+        await user.should_see("Facturaste 125.50 en noviembre.")
+        await user.should_see("125.50")
 
-    assert (
-        "POST",
-        "/api/v1/portal/ml/asistente/consultar",
-        {"pregunta": "¿Qué debo pedir?"},
-    ) in api.llamadas
+    guiadas = [
+        llamada[2]
+        for llamada in api.llamadas
+        if llamada[1] == "/api/v1/ml/asistente/consultar-guiada"
+    ]
+    assert guiadas and "empresa_id" not in guiadas[0]["parametros"]
+    assert "/api/v1/portal/ml/asistente/consultar" not in api.rutas()
     assert "/api/v1/ml/asistente/consultar" not in api.rutas()
+
+
+def test_admin_reentrenar_construye_las_rutas_del_trabajo():
+    api = ApiFalsa(
+        {
+            "/api/v1/admin/ml/reentrenar": {
+                "job_id": "job-1",
+                "estado": "en curso",
+            },
+            "/api/v1/ml/entrenamiento/job%201": {
+                "job_id": "job 1",
+                "estado": "completado",
+                "pasos": [],
+                "progreso": 100,
+            },
+        }
+    )
+    assert ml_admin.iniciar_reentrenamiento(api)["job_id"] == "job-1"
+    assert ml_admin.estado_reentrenamiento(api, "job 1")["estado"] == "completado"
+    assert api.llamadas[0] == ("POST", "/api/v1/admin/ml/reentrenar", {})
+    assert api.llamadas[1][1] == "/api/v1/ml/entrenamiento/job%201"
 
 
 @pytest.mark.anyio
@@ -285,26 +308,6 @@ async def test_admin_ml_muestra_cuatro_modulos_y_puede_reentrenar(monkeypatch):
     assert "/api/v1/ml/estado" in api.rutas()
 
 
-def test_admin_reentrenar_construye_las_rutas_del_trabajo():
-    api = ApiFalsa(
-        {
-            "/api/v1/admin/ml/reentrenar": {
-                "job_id": "job-1",
-                "estado": "en_curso",
-            },
-            "/api/v1/admin/ml/reentrenar/job%201": {
-                "job_id": "job 1",
-                "estado": "completado",
-                "pasos": [],
-            },
-        }
-    )
-    assert ml_admin.iniciar_reentrenamiento(api)["job_id"] == "job-1"
-    assert ml_admin.estado_reentrenamiento(api, "job 1")["estado"] == "completado"
-    assert api.llamadas[0] == ("POST", "/api/v1/admin/ml/reentrenar", {})
-    assert api.llamadas[1][1] == "/api/v1/admin/ml/reentrenar/job%201"
-
-
 @pytest.mark.anyio
 async def test_admin_anomalias_revisa_sin_tocar_el_estado_contable(monkeypatch):
     item = {
@@ -343,7 +346,10 @@ async def test_admin_anomalias_revisa_sin_tocar_el_estado_contable(monkeypatch):
         await user.should_see("Descargar CSV")
         await user.should_see("Descargar PDF")
         user.find(kind=ui.button, content="Marcar como revisada/legítima").click()
-        await user.should_see("Revisión guardada.")
+        await user.should_see("Confirmar revisión")
+        await user.should_see("Nota (opcional)")
+        user.find(kind=ui.button, content="Confirmar revisión").click()
+        await user.should_see("Revisión guardada: revisada como legítima.")
 
     revisiones = [
         llamada

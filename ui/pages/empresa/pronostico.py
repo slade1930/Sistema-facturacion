@@ -9,12 +9,17 @@ from components.acetato import estado_cargando, segmentado
 from components.forms import mostrar_error
 from components.ml import (
     ALIAS_PRONOSTICO,
-    motivo_no_disponible,
     pintar_pronostico,
     rotulo_modelo,
     sin_evaluar,
 )
 from components.portal import montar_portal
+from components.selectores_ml import (
+    consultar_opciones,
+    motivo_pronostico,
+    preparar_opciones,
+    selector_categoria_producto,
+)
 from state import auth
 
 HORIZONTES = (("3", "3 meses"), ("6", "6 meses"), ("12", "12 meses"))
@@ -41,17 +46,22 @@ async def pagina_pronostico() -> None:
     ui.label("Una proyección de tus compras, calculada solo con tus datos.").classes(
         "acetato-ayuda w-full"
     )
+    ui.label(
+        "ⓘ Solo aparecen las categorías y los productos que tu empresa ha pedido."
+    ).classes("acetato-ayuda w-full")
 
     horizonte = {"valor": "6"}
-    segmentado(
-        list(HORIZONTES),
-        horizonte["valor"],
-        lambda clave: (
-            horizonte.update(valor=clave),
-            asyncio.create_task(cargar()),
-        )[1],
-        etiqueta="Horizonte",
-    )
+    with ui.row().classes("orq-filtros w-full items-end flex-wrap"):
+        selector = selector_categoria_producto()
+        segmentado(
+            list(HORIZONTES),
+            horizonte["valor"],
+            lambda clave: (
+                horizonte.update(valor=clave),
+                asyncio.create_task(cargar()),
+            )[1],
+            etiqueta="Horizonte",
+        )
 
     rotulo_zone = ui.column().classes("w-full")
     resultado_zone = ui.column().classes("w-full")
@@ -86,7 +96,7 @@ async def pagina_pronostico() -> None:
         with resultado_zone:
             if not isinstance(pronostico, dict) or not pronostico.get("evaluado"):
                 sin_evaluar(
-                    motivo_no_disponible(
+                    motivo_pronostico(
                         pronostico.get("resultado")
                         if isinstance(pronostico, dict)
                         else {},
@@ -101,7 +111,15 @@ async def pagina_pronostico() -> None:
                 pronostico.get("resultado"), titulo="Ingresos proyectados"
             )
 
-    asyncio.create_task(cargar())
+    async def inicializar() -> None:
+        try:
+            opciones = await asyncio.to_thread(consultar_opciones, api)
+        except Exception:
+            opciones = {}
+        selector["aplicar"](preparar_opciones(opciones))
+        await cargar()
+
+    asyncio.create_task(inicializar())
 
 
 __all__ = [

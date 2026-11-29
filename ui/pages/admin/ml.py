@@ -1,10 +1,11 @@
 """Resumen de los cuatro módulos de ML y reentrenamiento de modelos."""
 
 import asyncio
+import logging
 from typing import Any
 from urllib.parse import quote
 
-from nicegui import ui
+from nicegui import app, ui
 
 from components.acetato import (
     confirmacion,
@@ -34,7 +35,9 @@ from components.ml import (
     series_de,
     texto_seguro,
 )
-from state.cliente_api import ErrorApi
+from state.cliente_api import ClienteApi, ErrorApi
+
+logger = logging.getLogger(__name__)
 
 MODULOS = (
     ("Anomalías", "/admin/ml/anomalias", ALIAS_ANOMALIAS),
@@ -64,11 +67,59 @@ def consultar_recomendaciones(api: Any) -> Any:
 
 
 def iniciar_reentrenamiento(api: Any) -> Any:
+    """Este POST puede tardar más que una consulta: usa su propio timeout."""
+    if isinstance(api, ClienteApi):
+        with ClienteApi(
+            base_url=api.base_url,
+            api_key=api.api_key,
+            timeout=30.0,
+            token=api.token,
+        ) as cliente:
+            return cliente.post("/api/v1/admin/ml/reentrenar", json={})
     return api.post("/api/v1/admin/ml/reentrenar", json={})
 
 
 def estado_reentrenamiento(api: Any, job_id: str) -> Any:
-    return api.get(f"/api/v1/admin/ml/reentrenar/{quote(job_id, safe='')}")
+    """Progreso consultable anche tras recargar la página."""
+    return api.get(f"/api/v1/ml/entrenamiento/{quote(job_id, safe='')}")
+
+
+def cancelar_reentrenamiento(api: Any, job_id: str) -> Any:
+    return api.post(f"/api/v1/ml/entrenamiento/{quote(job_id, safe='')}/cancelar")
+
+
+ESTADOS_TERMINALES = {
+    "completado",
+    "completado con respaldo",
+    "completado con avisos",
+    "omitido",
+    "error",
+}
+
+
+def _tiempo(segundos: Any) -> str:
+    try:
+        valor = max(0, int(float(segundos)))
+    except (TypeError, ValueError):
+        return "—"
+    return f"{valor // 60}m {valor % 60:02d}s"
+
+
+def _job_guardado() -> str | None:
+    try:
+        return app.storage.user.get("ml_job_activo")
+    except Exception:
+        return None
+
+
+def _guardar_job(job_id: str | None) -> None:
+    try:
+        if job_id:
+            app.storage.user["ml_job_activo"] = job_id
+        else:
+            app.storage.user.pop("ml_job_activo", None)
+    except Exception:
+        pass
 
 
 def evaluado(respuesta: Any) -> bool:
@@ -143,38 +194,123 @@ async def _construir_resumen() -> None:
             "Puedes iniciar uno cuando lo necesites.",
         )
 
-    def pintar_progreso(trabajo: Any) -> None:
-        if not isinstance(trabajo, dict):
-            return
+    vista: dict[str, Any] = {}
+    sondeo: dict[str, Any] = {"timer": None, "job_id": None}
+
+    def construir_vista(job_id: str) -> None:
         progreso_zone.clear()
+        vista.clear()
         with progreso_zone, panel_vidrio(
             titulo="Reentrenamiento de modelos",
-            ayuda=f"Trabajo {texto_seguro(trabajo.get('job_id'))}",
+            ayuda=f"Trabajo {job_id}",
         ):
-            ui.label(
-                f"Estado: {texto_seguro(trabajo.get('estado'))}"
-            ).classes("acetato-ayuda")
-            pasos = [
-                {
-                    "clave": texto_seguro(paso.get("clave")),
-                    "estado": texto_seguro(paso.get("estado")),
-                    "detalle": texto_seguro(paso.get("detalle")),
-                }
-                for paso in (trabajo.get("pasos") or [])
-                if isinstance(paso, dict)
-            ]
-            if pasos:
-                tabla_datos(
-                    [
-                        {"name": "clave", "label": "Modelo", "field": "clave"},
-                        {"name": "estado", "label": "Estado", "field": "estado"},
-                        {"name": "detalle", "label": "Detalle", "field": "detalle"},
-                    ],
-                    pasos,
-                    row_key="clave",
+            vista["estado"] = ui.label("Estado: en curso").classes("acetato-ayuda")
+            vista["porcentaje"] = ui.label("0 %").classes("orq-kpi-valor")
+            vista["barra"] = ui.linear_progress(value=0).props("rounded")
+            vista["etapa"] = ui.label("En cola").classes("acetato-ayuda")
+            vista["detalle"] = ui.label("").classes("acetato-ayuda")
+            vista["tiempos"] = ui.label("").classes("acetato-ayuda")
+            vista["aviso"] = ui.label(
+                "Lleva más de 5 minutos. Puede estar bloqueado; "
+                "revisa el detalle o cancela el trabajo."
+            ).classes("orq-error")
+            vista["aviso"].set_visibility(False)
+            vista["pasos"] = ui.column().classes("w-full gap-1")
+            with ui.row().classes("w-full justify-end"):
+                vista["cancelar"] = boton_orquidea(
+                    "Cancelar reentrenamiento",
+                    lambda: asyncio.create_task(cancelar()),
+                    variante="secundario",
                 )
 
+    def pintar_progreso(trabajo: Any) -> None:
+        if not isinstance(trabajo, dict) or not vista:
+            return
+        porcentaje = int(trabajo.get("progreso") or 0)
+        vista["barra"].value = min(100, max(0, porcentaje)) / 100
+        vista["porcentaje"].text = f"{porcentaje} %"
+        vista["estado"].text = f"Estado: {texto_seguro(trabajo.get('estado'))}"
+        vista["etapa"].text = f"Etapa: {texto_seguro(trabajo.get('etapa'), '—')}"
+        vista["detalle"].text = texto_seguro(trabajo.get("detalle"), "")
+        transcurrido = _tiempo(trabajo.get("transcurrido_segundos"))
+        eta = (
+            _tiempo(trabajo.get("eta_segundos"))
+            if trabajo.get("eta_segundos") is not None
+            else "—"
+        )
+        vista["tiempos"].text = f"Transcurrido: {transcurrido} · Estimado: {eta}"
+        vista["aviso"].set_visibility(bool(trabajo.get("aviso_bloqueo")))
+        vista["pasos"].clear()
+        with vista["pasos"]:
+            for paso in trabajo.get("pasos") or []:
+                if not isinstance(paso, dict):
+                    continue
+                detalle = texto_seguro(paso.get("detalle"), "")
+                if paso.get("total_epocas"):
+                    detalle += (
+                        f" · época {paso.get('epoca') or 0} "
+                        f"de {paso['total_epocas']}"
+                    )
+                ui.label(
+                    f"{texto_seguro(paso.get('clave'))}: "
+                    f"{texto_seguro(paso.get('estado'))} · {detalle}"
+                ).classes("acetato-ayuda")
+
+    def detener(estado_final: str | None = None) -> None:
+        if sondeo["timer"] is not None:
+            sondeo["timer"].cancel()
+            sondeo["timer"] = None
+        _guardar_job(None)
+        sondeo["job_id"] = None
+        if "cancelar" in vista:
+            vista["cancelar"].enable()
+        boton_reentrenar.enable()
+        if estado_final:
+            with cliente_ui:
+                ui.notify(f"Reentrenamiento {estado_final}.")
+
+    async def sondear() -> None:
+        job_id = sondeo["job_id"]
+        if not job_id:
+            return
+        try:
+            avance = await asyncio.to_thread(estado_reentrenamiento, api, job_id)
+        except Exception:
+            return
+        with cliente_ui:
+            pintar_progreso(avance)
+        estado_actual = str(avance.get("estado") or "").strip().lower()
+        if estado_actual in ESTADOS_TERMINALES:
+            detener(estado_actual)
+
+    def observar(job_id: str) -> None:
+        sondeo["job_id"] = job_id
+        if sondeo["timer"] is not None:
+            sondeo["timer"].cancel()
+        sondeo["timer"] = ui.timer(1.5, sondear)
+
+    async def cancelar() -> None:
+        job_id = sondeo["job_id"]
+        if not job_id:
+            return
+        vista["cancelar"].disable()
+        try:
+            await asyncio.to_thread(cancelar_reentrenamiento, api, job_id)
+        except ErrorApi as error:
+            with cliente_ui:
+                ui.notify(
+                    "No se pudo cancelar. Inténtalo de nuevo."
+                    if error.status_code != 404
+                    else "El trabajo ya terminó.",
+                    type="warning",
+                )
+            vista["cancelar"].enable()
+            return
+        with cliente_ui:
+            ui.notify("Cancelación solicitada; se conserva el modelo anterior.")
+
     async def reentrenar() -> None:
+        boton_reentrenar.disable()
         progreso_zone.clear()
         with progreso_zone:
             estado_cargando(3)
@@ -185,46 +321,74 @@ async def _construir_resumen() -> None:
             job_id = texto_seguro(trabajo.get("job_id"), "")
             if not job_id:
                 raise ValueError("sin trabajo")
-            pintar_progreso(trabajo)
-
-            for _ in range(60):
-                avance = await asyncio.to_thread(estado_reentrenamiento, api, job_id)
-                pintar_progreso(avance)
-                if not isinstance(avance, dict):
-                    break
-                estado_actual = str(avance.get("estado") or "").strip().lower()
-                if estado_actual in {"completado", "error"}:
-                    break
-                await asyncio.sleep(2)
+            with cliente_ui:
+                _guardar_job(job_id)
+                construir_vista(job_id)
+                pintar_progreso(trabajo)
+                observar(job_id)
         except (ErrorApi, ValueError) as error:
-            progreso_zone.clear()
-            with progreso_zone:
-                mostrar_error(progreso_zone, error)
+            with cliente_ui:
+                boton_reentrenar.enable()
+                progreso_zone.clear()
+                with progreso_zone:
+                    mostrar_error(progreso_zone, error)
         except Exception:
-            progreso_zone.clear()
-            with progreso_zone:
-                ui.label(
-                    "No se pudo iniciar el reentrenamiento. Inténtalo de nuevo."
-                ).classes("orq-error")
+            logger.exception("No se pudo iniciar el reentrenamiento")
+            with cliente_ui:
+                boton_reentrenar.enable()
+                progreso_zone.clear()
+                with progreso_zone:
+                    ui.label(
+                        "El servicio tardó en responder. No se pudo iniciar el "
+                        "reentrenamiento; inténtalo de nuevo."
+                    ).classes("orq-error")
 
     def confirmar_reentrenamiento() -> None:
+        if sondeo["job_id"]:
+            with cliente_ui:
+                ui.notify("Ya hay un reentrenamiento en curso.", type="warning")
+            return
+
         def al_confirmar() -> None:
             asyncio.create_task(reentrenar())
 
         confirmacion(
             "Reentrenar modelos",
             "Los modelos se volverán a entrenar con los datos disponibles. "
-            "Las pantallas seguirán mostrando solo resultados calculados.",
+            "Si falla, se conserva el modelo anterior.",
             al_confirmar,
             etiqueta_confirmar="Reentrenar",
             peligro=False,
         )
 
+    cliente_ui = ui.context.client
     with ui.row().classes("w-full orq-admin-acciones"):
-        boton_orquidea("Reentrenar modelos", confirmar_reentrenamiento)
+        boton_reentrenar = boton_orquidea(
+            "Reentrenar modelos", confirmar_reentrenamiento
+        )
         ui.link("Ver anomalías", "/admin/ml/anomalias").classes(
             "orq-boton orq-boton--texto"
         )
+
+    async def reanudar() -> None:
+        job_id = _job_guardado()
+        if not job_id:
+            return
+        try:
+            trabajo = await asyncio.to_thread(estado_reentrenamiento, api, job_id)
+        except Exception:
+            _guardar_job(None)
+            return
+        with cliente_ui:
+            construir_vista(job_id)
+            pintar_progreso(trabajo)
+            if str(trabajo.get("estado") or "") in ESTADOS_TERMINALES:
+                detener(str(trabajo.get("estado")))
+            else:
+                boton_reentrenar.disable()
+                observar(job_id)
+
+    asyncio.create_task(reanudar())
 
     async def cargar() -> None:
         _ = api.client

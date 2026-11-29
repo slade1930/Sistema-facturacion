@@ -10,7 +10,7 @@ from __future__ import annotations
 import csv
 import io
 from datetime import datetime, timezone
-from typing import Literal
+from typing import Any, Literal
 
 from fastapi import (
     APIRouter,
@@ -48,6 +48,11 @@ class ConsultaPortal(BaseModel):
     pregunta: str = Field(min_length=1, max_length=500)
 
 
+class ConsultaGuiada(BaseModel):
+    intencion: str = Field(min_length=1, max_length=80)
+    parametros: dict[str, Any] = Field(default_factory=dict)
+
+
 class RevisionBody(BaseModel):
     accion: Literal["revisada_legitima", "escalada"]
     nota: str | None = Field(default=None, max_length=500)
@@ -75,6 +80,37 @@ def estado_de_modelos(
     _actor: Actor = Depends(requiere_empresa_o_admin),
 ) -> dict:
     return ml_ui.estado_de_modelos()
+
+
+@router.get("/ml/opciones")
+def opciones_ml(
+    db: Session = Depends(get_db),
+    actor: Actor = Depends(requiere_empresa_o_admin),
+) -> dict:
+    """Opciones de los selectores, con el alcance ya filtrado por rol."""
+    return ml_ui.opciones_ml(db, cliente_id=actor.cliente_id)
+
+
+@router.post("/ml/asistente/consultar-guiada")
+def asistente_guiado(
+    datos: ConsultaGuiada,
+    db: Session = Depends(get_db),
+    actor: Actor = Depends(requiere_empresa_o_admin),
+) -> dict:
+    """Consulta del catálogo: nunca interpreta texto libre ni genera SQL."""
+    try:
+        return ml_ui.asistente_guiado(
+            db,
+            intencion=datos.intencion,
+            parametros=datos.parametros,
+            cliente_id=actor.cliente_id,
+        )
+    except LookupError as error:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail=str(error)
+        ) from error
+    except ValueError as error:
+        raise HTTPException(status_code=422, detail=str(error)) from error
 
 
 # ---------- Portal de empresas ----------
@@ -349,6 +385,33 @@ def estado_reentrenamiento(
 ) -> dict:
     try:
         return ml_entrenamiento.estado(job_id)
+    except LookupError as error:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail=str(error)
+        ) from error
+
+
+# ---------- Progreso consultable del reentrenamiento ----------
+@router.get("/ml/entrenamiento/{job_id}")
+def progreso_entrenamiento(
+    job_id: str,
+    _actor: Actor = Depends(requiere_admin),
+) -> dict:
+    try:
+        return ml_entrenamiento.estado(job_id)
+    except LookupError as error:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND, detail=str(error)
+        ) from error
+
+
+@router.post("/ml/entrenamiento/{job_id}/cancelar")
+def cancelar_entrenamiento(
+    job_id: str,
+    _actor: Actor = Depends(requiere_admin),
+) -> dict:
+    try:
+        return ml_entrenamiento.cancelar(job_id)
     except LookupError as error:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND, detail=str(error)

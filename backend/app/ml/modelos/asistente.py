@@ -64,7 +64,8 @@ def crear_red(n_entradas, n_salidas=len(INTENCIONES)):
     )
 
 
-def ajustar(frases, etiquetas, *, epocas=300, tasa=0.05, semilla=SEMILLA):
+def ajustar(frases, etiquetas, *, epocas=300, tasa=0.05, semilla=SEMILLA,
+            callback=None):
     if torch is None:
         return None
     frases = list(frases or ())
@@ -88,12 +89,14 @@ def ajustar(frases, etiquetas, *, epocas=300, tasa=0.05, semilla=SEMILLA):
         [clases.index(etiqueta) for etiqueta in etiquetas], dtype=torch.long
     )
     red.train()
-    for _ in range(epocas):
+    for epoca in range(1, int(epocas) + 1):
         optimizador.zero_grad()
         salida = red(entradas)
         valor = perdida(salida, objetivo)
         valor.backward()
         optimizador.step()
+        if callback is not None:
+            callback(epoca, int(epocas), float(valor.detach()))
     return {"vocabulario": vocabulario, "clases": clases, "estado": red.state_dict()}
 
 

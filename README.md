@@ -107,14 +107,21 @@ El portal de empresas agregó `✦ Recomendaciones`, `↗ Pronóstico` y `◇ As
 
 Todas las pantallas muestran cuatro estados: cargando, con datos, vacío con una acción concreta y no disponible. Cuando el backend responde `evaluado: false`, el texto es «Aún no hay suficientes datos para esta predicción»; si el artefacto no existe, dice «Modelo no entrenado». Nunca se inventan cifras ni se muestra `None` o `NaN`. Debajo de cada resultado aparece un rótulo discreto con la fuente del modelo y la fecha del último entrenamiento. Las sugerencias automáticas también están rotuladas como tales.
 
-- **Anomalías (admin):** es una sugerencia de revisión, no un cambio contable. El puntaje y el motivo vienen del modelo; «Marcar como revisada/legítima» y «Escalar» solo escriben `ml_revision_anomalia` con quién, cuándo y una nota. `Factura.estado` no se toca. La bandeja se pagina y se puede exportar a CSV o PDF.
-- **Pronóstico:** estima periodos futuros a partir del historial real. En el portal solo usa las facturas de la empresa; en el panel admin puede filtrar por producto. Los valores se recortan a cero: nunca aparece un mes negativo. Se cachea tres minutos.
-- **Recomendaciones:** prioriza productos activos con existencias. El portal usa `/api/v1/portal/ml/recomendaciones` y no mezcla datos identificables de otras empresas: los rankings agregados solo se usan cuando al menos tres empresas distintas compraron el producto. Cada tarjeta dice si viene del sector, del historial propio o de la plataforma.
-- **Asistente:** responde intenciones sobre ventas y facturas. En el portal la intención `facturas_en_revision` está bloqueada y `cliente_id` se fuerza al de la sesión, así que los totales coinciden con los de la base para esa empresa. El admin ve el total global.
+- **Anomalías (admin):** es una sugerencia de revisión, no un cambio contable. El puntaje y el motivo vienen del modelo; «Marcar como revisada/legítima» y «Escalar» abren un diálogo corto con nota opcional y solo escriben `ml_revision_anomalia` con quién, cuándo y esa nota. La fila se actualiza sin recargar ni salir de la bandeja. `Factura.estado` no se toca. La bandeja se pagina y se puede exportar a CSV o PDF.
+- **Pronóstico:** estima periodos futuros a partir del historial real. El portal elige categoría y producto de forma dependiente, solo entre lo que esa empresa ha pedido, y ofrece horizonte de 3, 6 o 12 meses; si no hay serie suficiente dice «Aún no hay suficientes datos para este producto». En el panel admin puede filtrar por producto. Los valores se recortan a cero: nunca aparece un mes negativo. Se cachea tres minutos.
+- **Recomendaciones:** prioriza productos activos con existencias. El admin elige empresa con buscador o «Empresa nueva de sector: …», excluye productos con chips agrupados por categoría y pulsa «Ver recomendaciones». El portal usa `/api/v1/portal/ml/recomendaciones` y no mezcla datos identificables de otras empresas. Cada tarjeta trae imagen, nombre, categoría, razón en español y origen `Sector`, `Global` u `Historial propio`.
+- **Asistente:** responde un catálogo cerrado de seis intenciones con selectores de mes, año, categoría, producto y empresa; muestra «Entendí tu pregunta como: …» y una tabla o gráfico pequeño. En el portal la intención `facturas_en_revision` está bloqueada y `cliente_id` se fuerza al de la sesión, así que los totales coinciden con los de la base para esa empresa. El texto libre solo existe en «Avanzado» y tampoco genera SQL. El admin ve el total global.
 
 La privacidad se valida en el backend: una empresa solo recibe sus propios datos y un administrador ve los globales. Las respuestas del portal no exponen puntajes de anomalías ni información de otras empresas.
 
-Capturas reales de ambos roles y el resultado de las pruebas están en [evidencia de las pantallas de ML](docs/evidencia_pantallas_ml.md).
+Capturas reales de ambos roles y el resultado de las pruebas están en [evidencia de las pantallas de ML](docs/evidencia_pantallas_ml.md). Las correcciones de esta rama, sus causas raíz, la siembra de anomalías y las capturas con acciones funcionando están en [evidencia de mejoras de ML](docs/evidencia_ml_mejoras.md).
+
+### Mejoras sobre `feature/pantallas-ml` (issue #98)
+
+- La serie corta ya no termina en error: con 14–19 meses se entrena sin holdout (`completado con respaldo`), con menos de 14 se omite sin sobrescribir el modelo y el LSTM solo entra desde 18 meses.
+- La bandeja de anomalías ya no pierde la respuesta al revisar: el botón muestra su indicador, la fila se actualiza con quién y cuándo y el estado contable sigue intacto.
+- El reentrenamiento tiene progreso real por etapas y épocas, porcentaje, transcurrido/ETA, aviso a los 5 minutos, cancelación y conservación del modelo anterior si falla. El trabajo se consulta en `GET /api/v1/ml/entrenamiento/{job_id}` y se cancela en `POST /api/v1/ml/entrenamiento/{job_id}/cancelar`.
+- La siembra demo `scripts/seed_anomalias_demo.py` es idempotente, usa evaluación real (Isolation Forest + reglas), marca 16 anomalías y deja 2 controles normales; `--limpiar` borra solo esa demo.
 
 ## Reentrenamiento y despliegue
 
@@ -128,7 +135,7 @@ python ../scripts/ejecutar_con_entorno.py -- \
   python ../scripts/entrenar_ml.py --modelos anomalias,pronostico,recomendaciones,asistente
 ```
 
-Sin `--modelos` entrena los cuatro. El script solo llama a las funciones de entrenamiento que ya existen, no reescribe los modelos ni cambia estados contables. En producción, después de desplegar, corré `alembic upgrade head` y el script anterior antes de abrir el panel. El administrador también puede iniciar un reentrenamiento desde `/admin/ml`: se pide confirmación, el trabajo va en segundo plano y el progreso se consulta en `/api/v1/admin/ml/reentrenar/{job_id}`.
+Sin `--modelos` entrena los cuatro. El script solo llama a las funciones de entrenamiento que ya existen, no reescribe los modelos ni cambia estados contables. En producción, después de desplegar, corré `alembic upgrade head` y el script anterior antes de abrir el panel. El administrador también puede iniciar un reentrenamiento desde `/admin/ml`: se pide confirmación, el trabajo va en segundo plano y la interfaz sondea `GET /api/v1/ml/entrenamiento/{job_id}` cada 1,5 s. Los estados son `pendiente`, `en curso`, `completado`, `completado con respaldo`, `completado con avisos`, `omitido` y `error`; si falla, se conserva el artefacto anterior.
 
 ## Base de datos de pruebas
 
@@ -157,7 +164,7 @@ Si el puerto 8000 está ocupado, cambiá en `docker-compose.yml` el mapeo `"8000
 
 ## Migraciones
 
-`backend/alembic/versions/` ya contiene las migraciones `0001`, `0002` y `0003`. La `0003` agrega `en_revision`, `puntaje_anomalia` y `motivo_anomalia` en `factura`. El servicio `backend` corre `alembic upgrade head` antes de arrancar uvicorn, así que cuando la API responde la base ya está al día.
+`backend/alembic/versions/` contiene desde `0001` hasta `0010`. La `0003` agrega `en_revision`, `puntaje_anomalia` y `motivo_anomalia` en `factura`; la `0010` crea `ml_jobs` para el seguimiento de reentrenamientos, sin tocar columnas existentes. El servicio `backend` corre `alembic upgrade head` antes de arrancar uvicorn, así que cuando la API responde la base ya está al día.
 
 Para una migración nueva:
 
@@ -189,7 +196,7 @@ cd backend && python -m pytest -q
 cd ../ui && python -m pytest tests -q
 ```
 
-El guardián de `backend/tests/conftest.py` bloquea la ejecución si `TEST_DATABASE_URL` falta o apunta a la base principal. Las pantallas nuevas también tienen pruebas de roles, estados vacíos, auditoría de anomalías, reentrenamiento sin cambios contables y totales del asistente.
+El guardián de `backend/tests/conftest.py` bloquea la ejecución si `TEST_DATABASE_URL` falta o apunta a la base principal. Las pantallas nuevas también tienen pruebas de roles, estados vacíos, auditoría de anomalías, reentrenamiento sin cambios contables y totales del asistente, además de selectores dependientes, exclusiones, intenciones guiadas por rol, progreso monotónico hasta 100 %, serie corta sin error y fallo real que conserva el modelo anterior.
 
 ## Cómo trabajar
 
@@ -198,7 +205,7 @@ Cada equipo trabaja en su rama y trae lo nuevo con `git merge desarrollo`. Prohi
 ## Tecnologías
 
 - Backend: Python, FastAPI, SQLAlchemy, Alembic.
-- Interfaz: NiceGUI en `ui/` (42 rutas, cliente `httpx` server-side y 171 pruebas de UI). Swagger UI de FastAPI sigue disponible en `/docs`.
+- Interfaz: NiceGUI en `ui/` (42 rutas, cliente `httpx` server-side y 182 pruebas de UI). Swagger UI de FastAPI sigue disponible en `/docs`.
 - Base de datos: PostgreSQL en Neon (una sola base compartida).
 - Imágenes de catálogo: Cloudinary.
 - Infraestructura: Docker, Docker Compose.

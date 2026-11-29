@@ -1,20 +1,26 @@
-"""Pronóstico del administrador, global o por producto."""
+"""Pronóstico del administrador, global o por categoría y producto."""
 
 import asyncio
 from typing import Any
 
 from nicegui import ui
 
-from components.acetato import campo, estado_cargando, segmentado
+from components.acetato import estado_cargando, segmentado
 from components.admin import cliente_admin, conectar_sesion, exigir_admin, montar_admin
 from components.forms import boton_orquidea, mostrar_error
 from components.ml import (
     ALIAS_PRONOSTICO,
-    motivo_no_disponible,
     pintar_pronostico,
     rotulo_modelo,
     sin_evaluar,
     texto_seguro,
+)
+from components.selectores_ml import (
+    consultar_opciones,
+    motivo_pronostico,
+    preparar_opciones,
+    producto_id_de,
+    selector_categoria_producto,
 )
 
 HORIZONTES = (("3", "3 meses"), ("6", "6 meses"), ("12", "12 meses"))
@@ -32,8 +38,8 @@ def consultar_pronostico(api: Any, meses: int, producto_id: int | None) -> Any:
 
 
 def id_producto(valor: Any) -> int | None:
-    texto = texto_seguro(valor, "")
-    return int(texto) if texto.isdigit() else None
+    """Compatibilidad con el selector anterior; ``Todos`` no envía ID."""
+    return producto_id_de(valor)
 
 
 @ui.page("/admin/ml/pronostico")
@@ -45,12 +51,12 @@ async def pagina_pronostico_admin() -> None:
     api = cliente_admin()
     ui.label(
         "Proyección calculada sobre los datos de la operación. "
-        "Puedes acotarla a un producto."
+        "Puedes acotarla por categoría y producto."
     ).classes("acetato-ayuda w-full")
 
     horizonte = {"valor": "6"}
     with ui.row().classes("orq-filtros w-full items-end flex-wrap"):
-        producto = campo("Producto (opcional)", placeholder="ID del producto")
+        selector = selector_categoria_producto()
         segmentado(
             list(HORIZONTES),
             horizonte["valor"],
@@ -69,6 +75,7 @@ async def pagina_pronostico_admin() -> None:
 
     async def cargar() -> None:
         _ = api.client
+        _, producto_id = selector["seleccion"]()
         rotulo_zone.clear()
         resultado_zone.clear()
         with resultado_zone:
@@ -80,7 +87,7 @@ async def pagina_pronostico_admin() -> None:
                     consultar_pronostico,
                     api,
                     int(horizonte["valor"]),
-                    id_producto(producto.value),
+                    producto_id,
                 ),
             )
         except Exception as error:
@@ -97,7 +104,7 @@ async def pagina_pronostico_admin() -> None:
         with resultado_zone:
             if not isinstance(pronostico, dict) or not pronostico.get("evaluado"):
                 sin_evaluar(
-                    motivo_no_disponible(
+                    motivo_pronostico(
                         pronostico.get("resultado")
                         if isinstance(pronostico, dict)
                         else {},
@@ -113,14 +120,21 @@ async def pagina_pronostico_admin() -> None:
                 nivel = texto_seguro(resultado.get("nivel"), "")
                 if nivel:
                     ui.label(f"Nivel: {nivel}").classes("acetato-ayuda")
-                producto_id = resultado.get("producto_id")
-                if producto_id is not None:
+                if resultado.get("producto_id") is not None:
                     ui.label(
-                        f"Producto: {texto_seguro(producto_id)}"
+                        f"Producto: {selector['etiqueta_producto']()}"
                     ).classes("acetato-ayuda")
             pintar_pronostico(resultado, titulo="Ingresos proyectados")
 
-    asyncio.create_task(cargar())
+    async def inicializar() -> None:
+        try:
+            opciones = await asyncio.to_thread(consultar_opciones, api)
+        except Exception:
+            opciones = {}
+        selector["aplicar"](preparar_opciones(opciones))
+        await cargar()
+
+    asyncio.create_task(inicializar())
 
 
 __all__ = [

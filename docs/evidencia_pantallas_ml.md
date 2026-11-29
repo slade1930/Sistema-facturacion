@@ -2,6 +2,8 @@
 
 Evidencia real de la rama `feature/pantallas-ml` contra Neon y la base aislada de pruebas. No incluye credenciales ni datos privados de personas: las capturas se hicieron con cuentas temporales de demostración creadas solo para esta verificación.
 
+Las correcciones posteriores de `feature/ml-mejoras` (causas raíz, barra de progreso en movimiento, bandeja con acciones funcionando y siembra de anomalías) están en [evidencia de mejoras de ML](evidencia_ml_mejoras.md).
+
 ## Capturas E2E
 
 Sesión iniciada con una empresa de tecnología y con una cuenta de administrador. Navegador headless sobre la interfaz NiceGUI levantada con `BACKEND_URL` apuntando a la API local conectada a Neon.

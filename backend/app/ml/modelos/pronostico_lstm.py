@@ -12,6 +12,7 @@ NOMBRE_MODELO = "pronostico_lstm"
 ARCHIVO_MODELO = "pronostico_lstm.pt"
 VENTANA = 12      # meses de historia que mira el LSTM
 HORIZONTE = 6     # meses que pronostica de una vez
+MINIMO_SERIE = VENTANA + HORIZONTE
 MODELOS_DIR = Path(__file__).resolve().parents[3] / "ml_models"
 
 
@@ -72,8 +73,12 @@ def _construir_red(ventana, horizonte, ocultos=16):
 
 
 def entrenar_lstm(serie, horizonte=HORIZONTE, ventana=VENTANA,
-                  epocas=80, semilla=20261126, lr=0.01):
-    """Entrena la LSTM en CPU. Devuelve artefacto para torch.save."""
+                  epocas=80, semilla=20261126, lr=0.01, callback=None):
+    """Entrena la LSTM en CPU. Devuelve artefacto para torch.save.
+
+    `callback(epoca, total, perdida)` informa del progreso real; recibir
+    None no cambia el comportamiento de las llamadas existentes.
+    """
     import torch
 
     torch.manual_seed(semilla)
@@ -94,11 +99,14 @@ def entrenar_lstm(serie, horizonte=HORIZONTE, ventana=VENTANA,
     optimizador = torch.optim.Adam(red.parameters(), lr=lr)
     perdida_fn = torch.nn.MSELoss()
     red.train()
-    for _ in range(int(epocas)):
+    total_epocas = int(epocas)
+    for epoca in range(1, total_epocas + 1):
         optimizador.zero_grad()
         perdida = perdida_fn(red(Xn), Yn)
         perdida.backward()
         optimizador.step()
+        if callback is not None:
+            callback(epoca, total_epocas, float(perdida.detach()))
 
     return {
         "nombre": NOMBRE_MODELO,

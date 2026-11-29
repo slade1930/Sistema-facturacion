@@ -21,8 +21,16 @@ from app.api.v1.endpoints.ml import (
 from app.ml.asistente import catalogo as catalogo_asistente
 from app.ml.asistente import intenciones
 from app.ml.modelos import asistente as modelo_asistente
-from app.models.catalogo import ClienteB2B
+from app.models.catalogo import (
+    Categoria,
+    ClienteB2B,
+    EstadoPedido,
+    LineaPedidoB2B,
+    PedidoB2B,
+    Producto,
+)
 from app.models.facturacion import EstadoFactura, Factura
+from app.models.inventario import Inventario
 from app.models.ml_revision import EstadoRevisionAnomalia, RevisionAnomalia
 from app.repositories.catalogo import ClienteB2BRepository
 from app.repositories.facturacion import FacturaRepository
@@ -34,6 +42,26 @@ BLOQUEADO_PORTAL = (
     "Esa consulta no está disponible en el portal. "
     "Puedes preguntar por ventas por mes, cliente, producto o productos más vendidos."
 )
+
+# La interfaz solo muestra tres orígenes. Los nombres internos de los modelos
+# (`autoencoder`, `reglas`, `mas_vendidos`) se traducen acá para que el contrato
+# de la API ya llegue en español y no dependa de la capa visual.
+ORIGENES_RECOMENDACION = {"sector", "global", "historial propio"}
+_FUENTE_A_ORIGEN = {
+    "autoencoder": "historial propio",
+    "reglas": "historial propio",
+    "historial": "historial propio",
+    "historial propio": "historial propio",
+    "mas vendidos": "global",
+    "global": "global",
+    "catalogo": "global",
+    "sector": "sector",
+}
+_RAZON_POR_ORIGEN = {
+    "sector": "Lo piden empresas de tu sector",
+    "global": "Muy pedido en la plataforma",
+    "historial propio": "Basado en tus pedidos anteriores",
+}
 
 
 def _numero(valor: Any, defecto: float = 0.0) -> float:
@@ -195,7 +223,194 @@ def asistente_para_empresa(
     }
 
 
-def _filtrar_con_stock(db: Session, respuesta: dict[str, Any]) -> dict[str, Any]:
+def _valor_texto(valor: Any) -> str | None:
+    if valor is None:
+        return None
+    return str(getattr(valor, "value", valor))
+
+
+def opciones_ml(db: Session, *, cliente_id: int | None = None) -> dict[str, Any]:
+    """Catálogos para los selectores: sin IDs escritos a mano.
+
+    En el portal solo aparecen categorías y productos que esa empresa ha
+    pedido, activos y con existencias. En administración aparece el catálogo
+    completo y todas las empresas activas.
+    """
+    condiciones = [
+        Producto.estado_activo.is_(True),
+        Inventario.existencias > 0,
+    ]
+    if cliente_id is not None:
+        pedidos_del_cliente = (
+            select(LineaPedidoB2B.producto_id)
+            .join(PedidoB2B, PedidoB2B.id == LineaPedidoB2B.pedido_id)
+            .where(
+                PedidoB2B.cliente_id == cliente_id,
+                PedidoB2B.estado != EstadoPedido.CANCELADO.value,
+            )
+        )
+        condiciones.append(Producto.id.in_(pedidos_del_cliente))
+    filas = db.execute(
+        select(
+            Producto.id,
+            Producto.nombre,
+            Producto.categoria_id,
+            Categoria.nombre,
+            Producto.imagen,
+        )
+        .join(Categoria, Categoria.id == Producto.categoria_id)
+        .join(Inventario, Inventario.producto_id == Producto.id)
+        .where(*condiciones)
+        .distinct()
+        .order_by(Categoria.nombre, Producto.nombre, Producto.id)
+    ).all()
+    categorias: dict[int, dict[str, Any]] = {}
+    productos: list[dict[str, Any]] = []
+    for producto_id, nombre, categoria_id, categoria_nombre, imagen in filas:
+        if categoria_id is not None and int(categoria_id) not in categorias:
+            categorias[int(categoria_id)] = {
+                "id": int(categoria_id),
+                "nombre": _valor_texto(categoria_nombre) or "Sin categoría",
+            }
+        productos.append(
+            {
+                "id": int(producto_id),
+                "nombre": _valor_texto(nombre) or "Producto",
+                "categoria_id": int(categoria_id) if categoria_id is not None else None,
+                "categoria": _valor_texto(categoria_nombre),
+                "imagen": _valor_texto(imagen),
+            }
+        )
+    empresas: list[dict[str, Any]] = []
+    if cliente_id is None:
+        empresas = [
+            {
+                "id": int(fila.id),
+                "nombre": _valor_texto(fila.nombre_empresa),
+                "sector": _valor_texto(fila.sector),
+            }
+            for fila in db.execute(
+                select(ClienteB2B).where(ClienteB2B.activo.is_(True)).order_by(
+                    ClienteB2B.nombre_empresa
+                )
+            ).scalars()
+        ]
+    return {
+        "categorias": list(categorias.values()),
+        "productos": productos,
+        "empresas": empresas,
+    }
+
+
+def _entero(valor: Any) -> int | None:
+    if valor is None or valor == "":
+        return None
+    try:
+        return int(valor)
+    except (TypeError, ValueError):
+        raise ValueError("Los parámetros de la pregunta deben ser números.") from None
+
+
+def asistente_guiado(
+    db: Session,
+    *,
+    intencion: str,
+    parametros: dict[str, Any] | None = None,
+    cliente_id: int | None = None,
+) -> dict[str, Any]:
+    """Responde una pregunta elegida del catálogo, sin texto libre ni SQL."""
+    if intencion not in catalogo_asistente.CATALOGO:
+        raise ValueError("Pregunta no disponible.")
+    if cliente_id is not None and intencion == "facturas_en_revision":
+        return {
+            "evaluado": False,
+            "modelo": None,
+            "resultado": {
+                "intencion": intencion,
+                "respuesta": BLOQUEADO_PORTAL,
+                "datos": [],
+            },
+        }
+
+    recibidos = parametros or {}
+    if not isinstance(recibidos, dict):
+        raise ValueError("Los parámetros de la pregunta no son válidos.")
+    permitidos = {"anio", "mes", "empresa_id", "producto_id", "n"}
+    datos: dict[str, Any] = {}
+    for clave in permitidos:
+        if clave in recibidos:
+            datos[clave] = _entero(recibidos[clave])
+
+    if cliente_id is not None:
+        datos.pop("empresa_id", None)
+        datos["cliente_id"] = cliente_id
+    elif datos.get("empresa_id") is not None:
+        empresa = ClienteB2BRepository(db).get(datos.pop("empresa_id"))
+        if empresa is None:
+            raise LookupError("Empresa no encontrada.")
+        datos["cliente_id"] = int(empresa.id)
+
+    producto_id = datos.pop("producto_id", None)
+    try:
+        respuesta = catalogo_asistente.CATALOGO[intencion](db, hoy=date.today(), **datos)
+    except ValueError:
+        raise
+    filas = list(respuesta.get("datos") or [])
+    if producto_id is not None:
+        filas = [
+            fila
+            for fila in filas
+            if isinstance(fila, dict) and fila.get("producto_id") == producto_id
+        ]
+    resultado = dict(respuesta)
+    resultado["datos"] = filas
+    resultado["intencion"] = intencion
+    resultado["confianza"] = None
+    resultado["respuesta"] = respuesta.get("detalle") or catalogo_asistente.CONSULTAS_PREDEFINIDAS.get(
+        intencion, "Resultado de la consulta."
+    )
+    return {
+        "evaluado": True,
+        "modelo": (
+            modelo_asistente.NOMBRE_PUBLICO
+            if ml_estado.modelo_disponible("asistente")
+            else "linea-base-palabras-clave"
+        ),
+        "resultado": resultado,
+    }
+
+
+def _clave_texto(valor: Any) -> str:
+    return str(valor or "").strip().lower().replace("_", " ").replace("-", " ")
+
+
+def _normalizar_recomendacion(
+    item: dict[str, Any], *, sector: str | None, nueva_empresa: bool
+) -> dict[str, Any]:
+    """Deja origen y razón en español, sin exponer nombres internos del modelo."""
+    salida = dict(item)
+    origen = _clave_texto(salida.get("origen"))
+    if origen not in ORIGENES_RECOMENDACION:
+        fuente = _clave_texto(salida.get("fuente") or salida.get("modelo"))
+        if nueva_empresa and sector:
+            # Una empresa nueva de sector aún no tiene pedidos propios.
+            origen = "sector"
+        else:
+            origen = _FUENTE_A_ORIGEN.get(fuente, "historial propio")
+    salida["origen"] = origen
+    razon = str(salida.get("razon") or "").strip()
+    if not razon or _clave_texto(razon) in _FUENTE_A_ORIGEN:
+        salida["razon"] = _RAZON_POR_ORIGEN[origen]
+    return salida
+
+
+def _filtrar_con_stock(
+    db: Session,
+    respuesta: dict[str, Any],
+    *,
+    sector: str | None = None,
+    nueva_empresa: bool = False,
+) -> dict[str, Any]:
     """Quita productos inactivos o sin existencias, sin romper testes falsos."""
     items = list((respuesta.get("resultado") or {}).get("recomendaciones") or [])
     if not items:
@@ -210,7 +425,12 @@ def _filtrar_con_stock(db: Session, respuesta: dict[str, Any]) -> dict[str, Any]
         # Repositorios falsos de pruebas unitarias: no tienen inventario.
         disponibles = set(ids)
     filtrados = [
-        item for item in items if int(item.get("producto_id") or 0) in disponibles
+        _normalizar_recomendacion(
+            item, sector=sector, nueva_empresa=nueva_empresa
+        )
+        for item in items
+        if isinstance(item, dict)
+        and int(item.get("producto_id") or 0) in disponibles
     ]
     resultado = dict(respuesta.get("resultado") or {})
     resultado["recomendaciones"] = filtrados
@@ -235,6 +455,7 @@ def recomendaciones_para_portal(
             sector=sector,
             cliente_id=cliente_id,
         ),
+        sector=sector,
     )
 
 
@@ -247,6 +468,7 @@ def recomendaciones_para_admin(
     n: int,
 ) -> dict[str, Any]:
     cliente_id = None
+    nueva_empresa = empresa_id is None and sector is not None
     if empresa_id is not None:
         cliente = ClienteB2BRepository(db).get(empresa_id)
         if cliente is None:
@@ -260,7 +482,9 @@ def recomendaciones_para_admin(
         sector=sector,
         cliente_id=cliente_id,
     )
-    return _filtrar_con_stock(db, respuesta)
+    return _filtrar_con_stock(
+        db, respuesta, sector=sector, nueva_empresa=nueva_empresa
+    )
 
 
 def _revision_de(db: Session, factura_id: int) -> RevisionAnomalia | None:
@@ -382,8 +606,10 @@ def motivo_no_disponible(motivo: str | None) -> str:
 __all__ = [
     "NO_DISPONIBLE",
     "SIN_MODELO",
+    "asistente_guiado",
     "asistente_para_empresa",
     "estado_de_modelos",
+    "opciones_ml",
     "item_anomalia",
     "listar_anomalias",
     "motivo_no_disponible",
