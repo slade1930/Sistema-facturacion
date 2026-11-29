@@ -1,6 +1,6 @@
 # Evidencia del rediseño de dashboards
 
-Esta evidencia cubre `/portal/inicio`, `/admin/panel` y las pantallas de ML. Todas las capturas se tomaron contra la aplicación local con la base aislada `factura_test`. La empresa «evidencia dashboards» es una cuenta de demostración creada solo para las capturas: sus cifras están vacías a propósito y por eso se ven los estados vacíos reales, sin datos inventados.
+Esta evidencia cubre `/portal/inicio`, `/admin/panel`, las pantallas de ML y el resto de las pantallas de administración con el shell a ancho completo. Todas las capturas se tomaron contra la aplicación local con la base aislada `factura_test`. La empresa «evidencia dashboards» es una cuenta de demostración creada solo para las capturas: sus cifras están vacías a propósito y por eso se ven los estados vacíos reales, sin datos inventados.
 
 ## Antes y después
 
@@ -15,6 +15,12 @@ Esta evidencia cubre `/portal/inicio`, `/admin/panel` y las pantallas de ML. Tod
 | Panel admin, ML anomalías, escritorio, claro | — | `despues_admin_ml_anomalias.png` |
 | Panel admin, ML pronóstico, escritorio, claro | — | `despues_admin_ml_pronostico.png` |
 | Portal, ML pronóstico, escritorio, claro | — | `despues_portal_ml_pronostico.png` |
+| Portal de empresa a ancho completo, escritorio, claro | — | `despues_portal_inicio_ancho_claro.png` |
+| Panel admin a ancho completo, escritorio, claro | — | `despues_admin_panel_ancho_claro.png` |
+| Panel admin a ancho completo, escritorio, oscuro | — | `despues_admin_panel_ancho_oscuro.png` |
+| Administración de empresas con shell, escritorio, claro | — | `despues_admin_empresas_ancho_claro.png` |
+| Administración de empresas con shell, escritorio, oscuro | — | `despues_admin_empresas_ancho_oscuro.png` |
+| Administración de empresas con shell, móvil, claro | — | `despues_admin_empresas_ancho_movil.png` |
 
 Los archivos se guardan en `docs/evidencia_dashboards/` y son capturas reales del navegador (sin montajes ni datos sintéticos en las gráficas). Durante la captura aparece un aviso oculto del template de NiceGUI 3.19 («Connection lost / Message too long») que no corresponde a ningún mensaje WebSocket saliente y debe ignorarse.
 
@@ -25,6 +31,22 @@ Los archivos se guardan en `docs/evidencia_dashboards/` y son capturas reales de
 - **Componentes:** KPIs con variación y sparkline, tarjetas de gráfica ECharts, tablas paginadas con exportación CSV/PDF, badges de estado y estados vacíos explicativos.
 - **Gráficas:** área con pronóstico y banda, barras horizontales, donas, heatmap, gauge, radar y sparklines con tooltips en español.
 - **Datos:** se conservan los endpoints existentes. `evaluado: false` muestra el motivo del backend o un texto explicativo, nunca una serie falsa. Las anomalías solo sugieren: no se modifica `Factura.estado`.
+
+## Ancho completo y shell en toda la administración
+
+El contenido dejó de centrarse en 1180 px: `body:has(.db-shell) .nicegui-content`
+ocupa todo el viewport y el sidebar queda en el flujo de la página. Se comprobó
+en el navegador que `/admin/panel`, `/admin/empresas`, `/admin/catalogo`,
+`/admin/inventario`, `/admin/pedidos`, `/admin/auditoria`, `/configuracion` y
+`/facturacion/nueva` tienen un solo nodo raíz visible (el shell) y que sus
+componentes quedan dentro de `.db-contenido`.
+
+Los componentes ACETATO heredados (botones, campos, filtros, tablas y alertas)
+se ajustan al sistema visual solo dentro de `.db-shell`, con reglas en
+`@layer theme` para ganar sobre los `!important` de ACETATO/Quasar sin tocar los
+originales. En las capturas de claro y oscuro se verifica el contraste de la
+cabecera de tablas, los campos y los botones; en móvil el sidebar pasa a panel
+deslizante y no hay desbordamiento horizontal.
 
 ## Funciones comprobadas en el navegador
 

@@ -1,9 +1,9 @@
 # Sistema de diseño de los dashboards
 
-Guía de uso del sistema visual aplicado a `/portal/inicio`, `/admin/panel` y a las
-pantallas de aprendizaje automático. El objetivo es que empresa y administración
-compartan la misma lectura de datos sin reemplazar el sistema ACETATO del resto de
-la aplicación.
+Guía de uso del sistema visual aplicado a `/portal/inicio`, a todas las pantallas
+de administración y a las de aprendizaje automático. El objetivo es que empresa y
+administración compartan la misma lectura de datos sin reemplazar el sistema
+ACETATO del resto de la aplicación.
 
 ## Principios
 
@@ -56,6 +56,8 @@ Todos viven en `ui/components/dashboard/` y se exportan desde su `__init__.py`:
 | `formatos` | `formatos.py` | `1.234,50`, `$ 1.234,50`, `29/11/2026`, CSV con `;` y BOM, PDF con Reportlab |
 | gráficas | `graficos.py` | `area_pronostico`, `barras`, `horizontales`, `donas`, `gauge`, `heatmap`, `radar`, `sparkline` |
 | `dashboard()` | `layout.py` | sidebar colapsable, buscador, notificaciones, tema y perfil |
+| `construir_shell()` | `layout.py` | construye el shell y deja abierto el slot de contenido |
+| `dashboard_admin()` | `admin.py` | coloca las pantallas ACETATO de admin dentro del mismo shell |
 
 El archivo `graficos.py` conserva `grafico()` para las pantallas que todavía usan
 el portal anterior.
@@ -71,9 +73,26 @@ es un contextmanager: todo lo que se cree dentro se coloca en el contenido.
   calculadas al abrir, cambio de tema y menú de perfil.
 - El modo oscuro se guarda en `app.storage.user["db_modo_oscuro"]`. Al cambiar se
   recarga la página para que ECharts vuelva a aplicar el tema.
-- Contenido con `max-width: 1440px` y grilla de 12 columnas. A 1024 px las
-  tarjetas pasan a 6 columnas; a 768 px el sidebar se vuelve un panel deslizante
-  y todas las tarjetas ocupan el ancho completo.
+- Contenido a ancho completo dentro de `.db-contenido`; se anula el límite de
+  1180 px que ACETATO aplicaba a `.nicegui-content`. Las tarjetas usan grilla de
+  12 columnas. A 1024 px pasan a 6 columnas; a 768 px el sidebar se vuelve un
+  panel deslizante y todas las tarjetas ocupan el ancho completo.
+- `body:has(.db-shell)` aísla estos ajustes: las pantallas que no usan el shell
+  nuevo conservan el layout ACETATO original.
+
+## Administración
+
+Las pantallas bajo `/admin` y las compartidas (`/facturacion/nueva`,
+`/configuracion`, `/pedidos/...`) llaman a `dashboard_admin()` en lugar de
+`montar_admin()`/`montar_layout()`. El helper inyecta los recursos ACETATO,
+abre el shell con `rol="admin"` y deja el contenido posterior dentro de `<main>`;
+no reemplaza los componentes ni los generadores compartidos.
+
+Los componentes `orq-*` que aparecen dentro de `.db-shell` se alinean con los
+tokens del dashboard (superficies, radios, sombras, tipografía y contraste claro/
+oscuro). Como ACETATO y Quasar declaran reglas `!important` en capas posteriores,
+los ajustes del shell se declaran en `@layer theme`, que se registra primero y
+por eso gana en la cascada sin afectar al resto de la aplicación.
 
 ## Gráficas
 
