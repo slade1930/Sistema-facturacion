@@ -4,7 +4,7 @@ Se conservan las funciones originales (`grafico`, `ranking`, `recomendaciones`,
 `tarjetas`) y se suman las piezas del sistema de diseño.
 """
 
-from components.dashboard import estados, formatos, graficos, kpis, layout, tablas
+from components.dashboard import admin, estados, formatos, graficos, kpis, layout, tablas
 from components.dashboard.estados import (
     badge_estado,
     badge_texto,
@@ -25,8 +25,9 @@ from components.dashboard.graficos import (
     radar,
     sparkline,
 )
+from components.dashboard.admin import dashboard_admin
 from components.dashboard.kpis import kpi
-from components.dashboard.layout import dashboard
+from components.dashboard.layout import construir_shell, dashboard
 from components.dashboard.ranking import ranking
 from components.dashboard.recomendaciones import recomendaciones
 from components.dashboard.tablas import botones_exportar, columna, tabla_dashboard
@@ -39,7 +40,10 @@ __all__ = [
     "barras",
     "botones_exportar",
     "columna",
+    "admin",
+    "construir_shell",
     "dashboard",
+    "dashboard_admin",
     "donas",
     "encabezado",
     "esqueleto_dashboard",

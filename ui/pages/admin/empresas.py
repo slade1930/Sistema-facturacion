@@ -10,11 +10,11 @@ from components.admin import (
     conectar_sesion,
     exigir_admin,
     fecha,
-    montar_admin,
     tabla_admin,
     texto,
 )
 from components.admin.constantes import OPCIONES_ESTADO
+from components.dashboard import dashboard_admin
 from components.admin.formato import dinero
 from components.forms import (
     boton_orquidea,
@@ -132,7 +132,7 @@ async def pagina_empresas_admin() -> None:
     await conectar_sesion()
     if not exigir_admin():
         return
-    montar_admin("Empresas", ruta_activa="/admin/empresas")
+    dashboard_admin("Empresas", ruta_activa="/admin/empresas")
 
     mensajes = ui.column().classes("w-full")
     desplazamiento = {"valor": 0}

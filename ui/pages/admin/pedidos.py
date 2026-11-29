@@ -9,10 +9,10 @@ from components.admin import (
     cliente_admin,
     conectar_sesion,
     exigir_admin,
-    montar_admin,
     tabla_admin,
     texto,
 )
+from components.dashboard import dashboard_admin
 from components.forms import boton_orquidea, campo_orquidea, mostrar_error, selector_orquidea
 from components.shared import estado_cargando
 from state.cliente_api import ErrorApi
@@ -80,7 +80,7 @@ async def pagina_pedidos_admin() -> None:
     await conectar_sesion()
     if not exigir_admin():
         return
-    montar_admin("Todos los pedidos", ruta_activa="/admin/pedidos")
+    dashboard_admin("Todos los pedidos", ruta_activa="/admin/pedidos")
 
     mensajes = ui.column().classes("w-full")
     desplazamiento = {"valor": 0}

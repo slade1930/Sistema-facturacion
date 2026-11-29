@@ -99,7 +99,7 @@ def _barra_lateral(
     with ui.element("aside").classes("db-sidebar").props('aria-label="Navegación principal"'):
         with ui.row().classes("db-sidebar__marca w-full"):
             ui.html(
-                '<span class="db-sidebar__icono" aria-hidden="true">local_flower</span>',
+                '<span class="db-sidebar__icono" aria-hidden="true">spa</span>',
                 sanitize=False,
             )
             ui.label("ACETATO").classes("db-sidebar__nombre")
@@ -247,6 +247,39 @@ def _topbar(
         _perfil(rol, nombre)
 
 
+def construir_shell(
+    titulo: str,
+    *,
+    ruta_activa: str,
+    subtitulo: str = "",
+    migas: Sequence[tuple[str, str | None]] | None = None,
+    avisos: Any = (),
+    acciones: Callable[[], None] | None = None,
+    rol: str | None = None,
+    buscador: bool = True,
+) -> tuple[Any, Any]:
+    """Construye el shell y deja el slot de contenido abierto para la página.
+
+    Devuelve ``(shell, slot)``. El llamador debe cerrar el slot cuando termina
+    la página; hacerlo con un generador que se abandona provoca errores al
+    finalizar el contexto, porque la pila de slots ya está vacía.
+    """
+    rol = rol or rol_actual() or "empresa"
+    nombre = nombre_negocio() if rol == "empresa" else ""
+    secciones = _secciones(rol)
+    cerrado = _leer("db_sidebar", "abierto") == "cerrado"
+    clases = "db-shell w-full" + (" db-shell--cerrado" if cerrado else "")
+    with ui.element("div").classes(clases) as shell:
+        _barra_lateral(secciones, ruta_activa, rol)
+        with ui.element("div").classes("db-principal"):
+            _topbar(shell, secciones, avisos, rol, nombre, buscador)
+            with ui.element("main").classes("db-contenido w-full") as contenido:
+                encabezado(titulo, subtitulo, migas, acciones)
+    slot = contenido.default_slot
+    slot.__enter__()
+    return shell, slot
+
+
 @contextmanager
 def dashboard(
     titulo: str,
@@ -264,18 +297,20 @@ def dashboard(
     ``buscador=False`` deja fuera la caja de texto de la topbar en pantallas
     cuyo contrato prohíbe entradas libres (por ejemplo, el asistente guiado).
     """
-    rol = rol or rol_actual() or "empresa"
-    nombre = nombre_negocio() if rol == "empresa" else ""
-    secciones = _secciones(rol)
-    cerrado = _leer("db_sidebar", "abierto") == "cerrado"
-    clases = "db-shell w-full" + (" db-shell--cerrado" if cerrado else "")
-    with ui.element("div").classes(clases) as shell:
-        _barra_lateral(secciones, ruta_activa, rol)
-        with ui.element("div").classes("db-principal"):
-            _topbar(shell, secciones, avisos, rol, nombre, buscador)
-            with ui.element("main").classes("db-contenido w-full"):
-                encabezado(titulo, subtitulo, migas, acciones)
-                yield shell
+    shell, slot = construir_shell(
+        titulo,
+        ruta_activa=ruta_activa,
+        subtitulo=subtitulo,
+        migas=migas,
+        avisos=avisos,
+        acciones=acciones,
+        rol=rol,
+        buscador=buscador,
+    )
+    try:
+        yield shell
+    finally:
+        slot.__exit__(None, None, None)
 
 
-__all__ = ["dashboard"]
+__all__ = ["construir_shell", "dashboard"]

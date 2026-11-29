@@ -13,12 +13,12 @@ from components.admin import (
     cliente_admin,
     conectar_sesion,
     exigir_admin,
-    montar_admin,
     numero,
     tabla_admin,
     texto,
 )
 from components.admin.constantes import OPCIONES_STOCK
+from components.dashboard import dashboard_admin
 from components.admin.formato import dinero, fecha_hora
 from components.acetato import ficha_producto, panel_vidrio
 from components.forms import (
@@ -232,7 +232,7 @@ async def pagina_catalogo_admin() -> None:
     await conectar_sesion()
     if not exigir_admin():
         return
-    montar_admin("Productos del catálogo", ruta_activa="/admin/catalogo")
+    dashboard_admin("Productos del catálogo", ruta_activa="/admin/catalogo")
 
     api = cliente_admin()
     mensajes = ui.column().classes("w-full")
@@ -601,7 +601,9 @@ async def pagina_categorias_admin() -> None:
     await conectar_sesion()
     if not exigir_admin():
         return
-    montar_admin("Categorías del catálogo", ruta_activa="/admin/catalogo/categorias")
+    dashboard_admin(
+        "Categorías del catálogo", ruta_activa="/admin/catalogo/categorias"
+    )
 
     mensajes = ui.column().classes("w-full")
     editando: dict[str, Any] = {"id": None}

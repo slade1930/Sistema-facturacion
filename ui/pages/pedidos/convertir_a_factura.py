@@ -5,7 +5,7 @@ from nicegui import ui
 from components.acetato import ticket_documento
 from components.admin.seguridad import conectar_sesion, exigir_admin
 from components.forms import boton_enlace, boton_orquidea, mostrar_error, notificar
-from components.layout import montar_layout
+from components.dashboard import dashboard_admin
 from components.shared import estado_vacio
 from pages.pedidos.detalle_pedido import resumen_lineas
 from state.cliente_api import ClienteApi, ErrorApi
@@ -43,7 +43,7 @@ async def pagina_convertir(pedido_id: int | None = None) -> None:
         if pedido_id is not None
         else "Facturar pedido"
     )
-    montar_layout(
+    dashboard_admin(
         titulo,
         ruta_activa="/pedidos/convertir-a-factura",
         migas="Pedidos por facturar",

@@ -8,10 +8,10 @@ from components.admin import (
     cliente_admin,
     conectar_sesion,
     exigir_admin,
-    montar_admin,
     tabla_admin,
     texto,
 )
+from components.dashboard import dashboard_admin
 from components.forms import boton_orquidea, campo_orquidea, mostrar_error
 from components.shared import estado_cargando
 from state.cliente_api import ErrorApi
@@ -37,7 +37,7 @@ async def pagina_auditoria_admin() -> None:
     await conectar_sesion()
     if not exigir_admin():
         return
-    montar_admin("Auditoría", ruta_activa="/admin/auditoria")
+    dashboard_admin("Auditoría", ruta_activa="/admin/auditoria")
 
     mensajes = ui.column().classes("w-full")
     desplazamiento = {"valor": 0}
