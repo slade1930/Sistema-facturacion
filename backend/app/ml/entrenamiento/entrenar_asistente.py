@@ -12,10 +12,12 @@ EPOCAS = 400
 TASA = 0.05
 
 
-def entrenar_asistente(*, guardar=True, epocas=EPOCAS, tasa=TASA):
+def entrenar_asistente(*, guardar=True, epocas=EPOCAS, tasa=TASA, callback=None):
     frases = [frase for frase, _ in FRASES_ROTULOADAS]
     etiquetas = [etiqueta for _, etiqueta in FRASES_ROTULOADAS]
-    datos = modelo.ajustar(frases, etiquetas, epocas=epocas, tasa=tasa)
+    datos = modelo.ajustar(
+        frases, etiquetas, epocas=epocas, tasa=tasa, callback=callback
+    )
     if datos is None or not guardar:
         return datos
     return modelo.guardar(datos)
