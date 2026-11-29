@@ -32,6 +32,11 @@ RUTAS_ESPERADAS = {
     "/admin/catalogo/categorias",
     "/admin/empresas",
     "/admin/inventario",
+    "/admin/ml",
+    "/admin/ml/anomalias",
+    "/admin/ml/asistente",
+    "/admin/ml/pronostico",
+    "/admin/ml/recomendaciones",
     "/admin/panel",
     "/admin/pedidos",
     "/admin/pedidos/por-facturar",
@@ -65,6 +70,9 @@ RUTAS_PORTAL_EMPRESAS = {
     "/portal/inicio",
     "/portal/mi-cuenta",
     "/portal/pedidos",
+    "/portal/pronostico",
+    "/portal/recomendaciones",
+    "/portal/asistente",
 }
 
 

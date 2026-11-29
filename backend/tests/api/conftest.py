@@ -11,6 +11,17 @@ from app.db.session import get_db, get_engine
 
 
 @pytest.fixture
+def db(client: TestClient) -> Generator[Session, None, None]:
+    """La misma sesión que usan los endpoints; se limpia con `client`."""
+    generador = client.app.dependency_overrides[get_db]()
+    sesion = next(generador)
+    try:
+        yield sesion
+    finally:
+        generador.close()
+
+
+@pytest.fixture
 def client(monkeypatch: pytest.MonkeyPatch) -> Generator[TestClient, None, None]:
     # Gente, si la app necesita la clave HMAC para arrancar, la tomamos del entorno.
     # Si no está, le ponemos una de prueba nomás, sin mostrarla por ningún lado.

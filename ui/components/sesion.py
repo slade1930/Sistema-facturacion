@@ -68,6 +68,16 @@ SECCIONES_ADMIN = (
     ),
     ("Empresas", (("Empresas", "/admin/empresas"),)),
     (
+        "ML",
+        (
+            ("Resumen", "/admin/ml"),
+            ("Anomalías", "/admin/ml/anomalias"),
+            ("Pronóstico", "/admin/ml/pronostico"),
+            ("Recomendaciones", "/admin/ml/recomendaciones"),
+            ("Asistente", "/admin/ml/asistente"),
+        ),
+    ),
+    (
         "Consultar",
         (
             ("Verificar factura", "/verificar"),
@@ -94,10 +104,18 @@ SECCIONES_PORTAL = (
             ("Mi cuenta", "/portal/mi-cuenta"),
         ),
     ),
+    (
+        "Análisis",
+        (
+            ("✦ Recomendaciones", "/portal/recomendaciones"),
+            ("↗ Pronóstico", "/portal/pronostico"),
+            ("◇ Asistente", "/portal/asistente"),
+        ),
+    ),
 )
 
 GRUPOS_ADMIN = frozenset(
-    {"Facturación", "Catálogo", "Pedidos", "Consultar", "Negocio"}
+    {"Facturación", "Catálogo", "Pedidos", "ML", "Consultar", "Negocio"}
 )
 DIRECTAS_ADMIN = frozenset(
     seccion for seccion, _ in SECCIONES_ADMIN if seccion not in GRUPOS_ADMIN
@@ -226,6 +244,7 @@ def _grupos_visibles(
             ("Operación", _enlaces_de(secciones, ("Facturación", "Pedidos", "Negocio")), False, False),
             ("Catálogo e inventario", _enlaces_de(secciones, ("Catálogo", "Inventario")), False, False),
             ("Empresas", _enlaces_de(secciones, ("Empresas",)), True, False),
+            ("ML", _enlaces_de(secciones, ("ML",)), False, False),
             ("Auditoría", _enlaces_de(secciones, ("Consultar",)), False, True),
         )
     if tuple(secciones) == SECCIONES_PORTAL:
@@ -340,13 +359,20 @@ def _dock_html(secciones: Any, activa: str, contador: Any = ()) -> str:
     if tuple(secciones) == SECCIONES_PORTAL:
         fijas = (("Inicio", "/portal/inicio"), ("Catálogo", "/portal/catalogo"),
                  ("Carrito", "/portal/carrito"), ("Pedidos", "/portal/pedidos"))
-        extras = (("Facturas", "/portal/facturas"), ("Mi cuenta", "/portal/mi-cuenta"))
+        extras = (
+            ("Facturas", "/portal/facturas"),
+            ("Mi cuenta", "/portal/mi-cuenta"),
+            ("Recomendaciones", "/portal/recomendaciones"),
+            ("Pronóstico", "/portal/pronostico"),
+            ("Asistente", "/portal/asistente"),
+        )
     elif tuple(secciones) == SECCIONES_ADMIN:
         fijas = (("Panel", "/admin/panel"), ("Catálogo", "/admin/catalogo"),
                  ("Pedidos", "/admin/pedidos"), ("Empresas", "/admin/empresas"))
         extras = (("Por facturar", "/admin/pedidos/por-facturar"),
                   ("Inventario", "/admin/inventario"),
                   ("Auditoría", "/admin/auditoria"),
+                  ("ML", "/admin/ml"),
                   ("Configuración", "/configuracion"))
     else:
         fijas = (("Inicio", "/"), ("Catálogo", "/catalogo"),

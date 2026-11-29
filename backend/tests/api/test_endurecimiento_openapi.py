@@ -21,6 +21,17 @@ REGLAS: dict[tuple[str, str], str] = {
     ("POST", "/api/v1/ml/asistente/consultar"): "ml",
     ("GET", "/api/v1/ml/pronostico"): "ml",
     ("GET", "/api/v1/ml/recomendaciones"): "ml",
+    ("GET", "/api/v1/ml/estado"): "ml",
+    ("GET", "/api/v1/portal/ml/pronostico"): "empresa",
+    ("GET", "/api/v1/portal/ml/recomendaciones"): "empresa",
+    ("POST", "/api/v1/portal/ml/asistente/consultar"): "empresa",
+    ("GET", "/api/v1/admin/ml/anomalias"): "admin",
+    ("GET", "/api/v1/admin/ml/anomalias/exportar"): "admin",
+    ("POST", "/api/v1/admin/ml/anomalias/{factura_id}/revision"): "admin",
+    ("GET", "/api/v1/admin/ml/pronostico"): "admin",
+    ("GET", "/api/v1/admin/ml/recomendaciones"): "admin",
+    ("POST", "/api/v1/admin/ml/reentrenar"): "admin",
+    ("GET", "/api/v1/admin/ml/reentrenar/{job_id}"): "admin",
     ("GET", "/api/v1/admin/auditoria"): "admin",
     ("GET", "/api/v1/admin/catalogo/categorias"): "admin",
     ("GET", "/api/v1/admin/catalogo/categorias/{categoria_id}"): "admin",
@@ -119,6 +130,7 @@ def _ruta_concretada(ruta: str) -> str:
         "categoria_id",
         "numero_serie",
         "codigo",
+        "job_id",
     ):
         ruta = ruta.replace("{" + nombre + "}", "1")
     return ruta

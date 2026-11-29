@@ -18,6 +18,7 @@ from pages.auth import login as _pagina_login
 from pages.auth import registro as _pagina_registro
 from pages.catalogo import carrito as _pagina_carrito
 from pages.catalogo import catalogo as _pagina_catalogo
+from pages.empresa import asistente as _pagina_portal_asistente
 from pages.empresa import carrito as _pagina_portal_carrito
 from pages.empresa import catalogo as _pagina_portal_catalogo
 from pages.empresa import compra_exitosa as _pagina_portal_compra_exitosa
@@ -26,6 +27,8 @@ from pages.empresa import facturas as _pagina_portal_facturas
 from pages.empresa import inicio as _pagina_portal_inicio
 from pages.empresa import mi_cuenta as _pagina_portal_mi_cuenta
 from pages.empresa import pedidos as _pagina_portal_pedidos
+from pages.empresa import pronostico as _pagina_portal_pronostico
+from pages.empresa import recomendaciones as _pagina_portal_recomendaciones
 from pages.facturacion import configuracion as _pagina_configuracion
 from pages.facturacion import detalle as _pagina_detalle
 from pages.facturacion import historial as _pagina_historial
@@ -310,6 +313,11 @@ from pages.admin import auditoria as _pagina_admin_auditoria  # noqa: E402
 from pages.admin import catalogo as _pagina_admin_catalogo  # noqa: E402
 from pages.admin import empresas as _pagina_admin_empresas  # noqa: E402
 from pages.admin import inventario as _pagina_admin_inventario  # noqa: E402
+from pages.admin import ml as _pagina_admin_ml  # noqa: E402
+from pages.admin import ml_anomalias as _pagina_admin_ml_anomalias  # noqa: E402
+from pages.admin import ml_asistente as _pagina_admin_ml_asistente  # noqa: E402
+from pages.admin import ml_pronostico as _pagina_admin_ml_pronostico  # noqa: E402
+from pages.admin import ml_recomendaciones as _pagina_admin_ml_recomendaciones  # noqa: E402
 from pages.admin import panel as _pagina_admin_panel  # noqa: E402
 from pages.admin import pedidos as _pagina_admin_pedidos  # noqa: E402
 from pages.admin import por_facturar as _pagina_admin_por_facturar  # noqa: E402
