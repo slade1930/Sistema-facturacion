@@ -13,7 +13,7 @@ from sqlalchemy import create_engine, text
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from components.dashboard import dashboard, formatos
+from components.dashboard import dashboard, dashboard_admin, formatos
 from pages.admin import panel
 from pages.empresa import inicio
 from state import auth
@@ -96,6 +96,71 @@ async def test_dashboard_usa_la_sesion_cuando_no_recibe_rol(monkeypatch):
         await user.open("/")
         await user.should_see("Mis compras")
         await user.should_not_see("Auditoría")
+
+
+@pytest.mark.anyio
+async def test_dashboard_admin_usa_la_barra_lateral_y_no_la_cabecera_antigua():
+    creado: dict[str, Any] = {}
+
+    async def pagina() -> None:
+        dashboard_admin("Empresas", ruta_activa="/admin/empresas")
+        creado["etiqueta"] = ui.label("Contenido de empresas")
+
+    async with user_simulation(root=pagina) as user:
+        await user.open("/")
+        await user.should_see("Auditoría")
+        await user.should_see("Contenido de empresas")
+        antiguas = [
+            elemento
+            for elemento in user.find(ui.html).elements
+            if "orq-header-inner" in elemento.props.get("innerHTML", "")
+        ]
+        assert antiguas == []
+
+    # El generador del contexto tiene que seguir vivo: si se descarta, el
+    # contenido queda fuera del `<main>` y el shell se ve vacío.
+    ancestros: list[Any] = []
+    actual = creado["etiqueta"].parent_slot.parent
+    while actual is not None:
+        ancestros.append(actual)
+        actual = actual.parent_slot.parent if actual.parent_slot else None
+    assert any("db-shell" in (elemento._classes or "") for elemento in ancestros)
+
+
+def test_el_shell_admin_ocupa_todo_el_ancho():
+    css = (
+        Path(__file__).resolve().parents[1] / "static" / "dashboard" / "theme.css"
+    ).read_text(encoding="utf-8")
+
+    assert "body:has(.db-shell) .nicegui-content" in css
+    assert "max-width: none !important" in css
+    assert "padding-top: 0 !important" in css
+
+
+def test_todas_las_pantallas_admin_heredan_el_shell():
+    raiz = Path(__file__).resolve().parents[1] / "pages"
+    pantallas = [
+        raiz / "admin" / nombre
+        for nombre in (
+            "auditoria.py",
+            "catalogo.py",
+            "empresas.py",
+            "inventario.py",
+            "pedidos.py",
+            "por_facturar.py",
+        )
+    ] + [
+        raiz / "facturacion" / "configuracion.py",
+        raiz / "facturacion" / "nueva.py",
+        raiz / "pedidos" / "convertir_a_factura.py",
+        raiz / "pedidos" / "pedidos_pendientes.py",
+    ]
+
+    for pantalla in pantallas:
+        codigo = pantalla.read_text(encoding="utf-8")
+        assert "dashboard_admin(" in codigo, pantalla.name
+        assert "montar_admin(" not in codigo, pantalla.name
+        assert "montar_layout(" not in codigo, pantalla.name
 
 
 @pytest.mark.anyio
