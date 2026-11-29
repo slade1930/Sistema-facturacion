@@ -162,6 +162,15 @@ async def _esperar_llamada(api: ApiFalsa, ruta: str, cantidad: int) -> None:
     raise AssertionError(f"No se registraron {cantidad} llamadas a {ruta}")
 
 
+async def _esperar_opcion(selector: Any, etiqueta: str) -> None:
+    """La bandeja se llena en segundo plano: esperar a que la opción exista."""
+    for _ in range(50):
+        if etiqueta in _etiquetas(selector):
+            return
+        await asyncio.sleep(0.02)
+    raise AssertionError(f"No apareció la opción {etiqueta!r}")
+
+
 def test_motivo_de_producto_tiene_texto_propio_y_el_resto_no_cambia():
     assert (
         motivo_pronostico(
@@ -232,7 +241,11 @@ async def test_exclusiones_de_recomendaciones_envian_producto_ids(monkeypatch):
         root=ml_recomendaciones.pagina_recomendaciones_admin
     ) as user:
         await user.open("/")
+        # La bandeja se llena en una tarea en segundo plano: esperar a la
+        # primera consulta evita leer las opciones a medio cargar.
+        await _esperar_llamada(api, "/api/v1/admin/ml/recomendaciones", 1)
         excluidos = _selector(user, "Productos a excluir")
+        await _esperar_opcion(excluidos, "Tecnología · Laptop")
         etiquetas = _etiquetas(excluidos)
         assert "Tecnología · Laptop" in etiquetas
         assert "Alimentos · Aceite" in etiquetas

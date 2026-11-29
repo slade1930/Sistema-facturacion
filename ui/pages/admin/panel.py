@@ -9,9 +9,11 @@ from components.admin import (
     conectar_sesion,
     exigir_admin,
     fecha,
+    fecha_hora,
     grafico_grupos,
     grafico_ingresos,
     montar_admin,
+    numero,
     rango_periodo,
     tabla_admin,
     tarjetas_admin,
@@ -19,6 +21,7 @@ from components.admin import (
 )
 from components.admin.formato import dinero
 from components.forms import mostrar_error, selector_orquidea
+from components.ml import texto_seguro
 from components.shared import estado_cargando, estado_vacio
 from state.cliente_api import ErrorApi
 
@@ -61,19 +64,15 @@ def consultar_pronostico(api: Any, parametros: dict[str, Any]) -> dict[str, Any]
     return api.get("/api/v1/ml/pronostico", params=parametros)
 
 
-def listar_en_revision(api: Any) -> list[dict[str, Any]]:
+def listar_sugerencias(api: Any, limite: int = 5) -> list[dict[str, Any]]:
+    """La bandeja real de ML: facturas con sugerencia de revisión pendiente."""
     respuesta = api.get(
-        "/api/v1/historial", params={"estado": "en_revision", "limite": 5}
+        "/api/v1/admin/ml/anomalias",
+        params={"limite": limite, "solo_sugerencias": "true"},
     )
     if isinstance(respuesta, dict):
         return list(respuesta.get("items") or [])
     return list(respuesta or [])
-
-
-def evaluar_anomalia(api: Any, factura_id: int) -> dict[str, Any]:
-    """El panel pide la evaluación al endpoint de ML; no duplica el modelo."""
-    respuesta = api.post(f"/api/v1/ml/anomalias/evaluar/{factura_id}")
-    return respuesta if isinstance(respuesta, dict) else {}
 
 
 def _parametros(clave_periodo: str) -> dict[str, Any]:
@@ -84,15 +83,6 @@ def _parametros(clave_periodo: str) -> dict[str, Any]:
     if hasta is not None:
         parametros["hasta"] = hasta.isoformat()
     return parametros
-
-
-def _estado_anomalia(evaluacion: dict[str, Any]) -> str:
-    if not evaluacion.get("evaluado"):
-        return "sin evaluar"
-    resultado = evaluacion.get("resultado") or {}
-    if resultado.get("en_revision"):
-        return "En revisión"
-    return "No sugiere revisión"
 
 
 async def _construir_panel() -> None:
@@ -130,7 +120,7 @@ async def _construir_panel() -> None:
             ingresos = consultar_ingresos(api, parametros)
             productos = consultar_productos(api, parametros)
             pronostico = consultar_pronostico(api, {"meses": 6})
-            facturas = listar_en_revision(api)
+            sugerencias = listar_sugerencias(api)
         except ErrorApi as error:
             with resumen_zone:
                 estado_vacio("No pudimos cargar el panel.")
@@ -185,27 +175,36 @@ async def _construir_panel() -> None:
                 ui.label("Anomalías sugeridas por el modelo").classes(
                     "orq-tabla-titulo"
                 )
-                if not facturas:
-                    estado_vacio("No hay facturas en revisión.")
+                if not sugerencias:
+                    estado_vacio("No hay sugerencias pendientes del modelo.")
                 else:
-                    for factura in facturas:
-                        try:
-                            evaluacion = evaluar_anomalia(
-                                api, int(factura.get("id") or 0)
-                            )
-                        except Exception:
-                            evaluacion = {}
-                        estado = _estado_anomalia(evaluacion)
-                        resultado = evaluacion.get("resultado") or {}
-                        motive = texto(resultado.get("motivo_anomalia"))
+                    for sugerencia in sugerencias:
+                        revision = sugerencia.get("revision") or {}
+                        when = (
+                            f" · Revisado: {fecha_hora(revision.get('fecha'))} "
+                            f"por {texto_seguro(revision.get('nombre_usuario'), 'equipo')}"
+                            if isinstance(revision, dict) and revision.get("estado")
+                            else ""
+                        )
                         with ui.element("article").classes("orq-admin-alerta w-full"):
                             ui.label(
-                                f"{texto(factura.get('numero_serie'))} · "
-                                f"{dinero(factura.get('total'))}"
+                                f"{texto(sugerencia.get('numero_serie'))} · "
+                                f"{texto_seguro(sugerencia.get('cliente_nombre'), 'Cliente')} · "
+                                f"{dinero(sugerencia.get('total'))}"
                             ).classes("orq-dato-valor")
-                            ui.label(f"Estado: {estado}").classes("orq-bloque-ayuda")
-                            if estado != "sin evaluar":
-                                ui.label(motive).classes("orq-bloque-ayuda")
+                            ui.label(
+                                f"Puntaje: {numero(sugerencia.get('puntaje_anomalia')):g} / 100"
+                            ).classes("orq-bloque-ayuda")
+                            ui.label(
+                                f"Motivo: {texto_seguro(sugerencia.get('motivo_anomalia'), 'sin motivo')}"
+                            ).classes("orq-bloque-ayuda")
+                            ui.label(
+                                f"Estado contable: {texto(sugerencia.get('estado_contable'))}"
+                                + when
+                            ).classes("orq-bloque-ayuda")
+                ui.link("Ver bandeja completa", "/admin/ml/anomalias").classes(
+                    "orq-boton orq-boton--texto"
+                )
 
     periodo.on_value_change(lambda evento: cargar())
     cargar()

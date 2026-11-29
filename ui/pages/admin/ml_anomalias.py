@@ -6,6 +6,7 @@ del backend (quién y cuándo).
 """
 
 import asyncio
+from datetime import datetime, timezone
 from typing import Any
 
 from nicegui import ui
@@ -15,6 +16,7 @@ from components.admin import (
     cliente_admin,
     conectar_sesion,
     exigir_admin,
+    fecha_hora,
     montar_admin,
     tabla_admin,
 )
@@ -44,7 +46,7 @@ LIMITES = (("10", "10 por página"), ("20", "20 por página"), ("50", "50 por p�
 
 COLUMNAS = (
     {"name": "numero_serie", "label": "Número", "field": "numero_serie", "align": "left"},
-    {"name": "fecha", "label": "Fecha", "field": "fecha", "align": "left"},
+    {"name": "fecha", "label": "Fecha factura", "field": "fecha", "align": "left"},
     {"name": "cliente_nombre", "label": "Cliente", "field": "cliente_nombre", "align": "left"},
     {"name": "total", "label": "Total", "field": "total", "align": "right", "dinero": True},
     {
@@ -118,7 +120,7 @@ def fila_visible(item: dict[str, Any]) -> dict[str, Any]:
         "estado_contable": texto_seguro(item.get("estado_contable")),
         "revision_estado": texto_seguro(revision.get("estado"), "sin revisión"),
         "revisado_por": texto_seguro(revision.get("nombre_usuario"), "—"),
-        "revisado_en": texto_seguro(revision.get("fecha"), "—"),
+        "revisado_en": fecha_hora(revision.get("fecha")),
     }
 
 
@@ -130,7 +132,7 @@ def resumen_revision(item: dict[str, Any]) -> str:
         str(revision.get("estado")), str(revision.get("estado"))
     )
     quien = texto_seguro(revision.get("nombre_usuario"), "equipo")
-    cuando = texto_seguro(revision.get("fecha"), "").replace("T", " ")[:16]
+    cuando = fecha_hora(revision.get("fecha"))
     return f"Revisada: {estado} · {quien} · {cuando}"
 
 
@@ -316,7 +318,13 @@ async def pagina_anomalias() -> None:
                         for item in items
                         if int(item.get("factura_id") or 0) == factura_id
                     ),
-                    {"revision": {"estado": accion, "nombre_usuario": "tú"}},
+                    {
+                        "revision": {
+                            "estado": accion,
+                            "nombre_usuario": "tú",
+                            "fecha": datetime.now(timezone.utc).isoformat(),
+                        }
+                    },
                 )
             )
         with cliente_ui:

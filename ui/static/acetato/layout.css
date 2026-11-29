@@ -93,7 +93,7 @@
     position: relative;
     display: flex;
     align-items: center;
-    gap: var(--acetato-e1);
+    gap: var(--acetato-e2);
     min-width: 0;
     margin-left: var(--acetato-e4);
   }
@@ -429,7 +429,7 @@
   .orq-nav-escritorio {
     display: flex;
     align-items: center;
-    gap: var(--acetato-e1);
+    gap: var(--acetato-e2);
     min-width: 0;
     margin-left: auto;
   }

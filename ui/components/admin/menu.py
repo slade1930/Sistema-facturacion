@@ -8,6 +8,7 @@ from nicegui import ui
 from components.acetato_recursos import inyectar_admin
 from components.sesion import (
     ACCION_EMITIR,
+    ACCION_SALIR,
     DIRECTAS_ADMIN,
     GRUPOS_ADMIN,
     RUTAS_ADMIN,
@@ -47,7 +48,7 @@ def montar_admin(titulo: str, *, ruta_activa: str = "") -> Any:
             nombre=nombre_negocio(),
             aria_nav="Secciones del administrador",
             aria_cajon="Menú del administrador",
-            accion=ACCION_EMITIR,
+            accion=ACCION_EMITIR + ACCION_SALIR,
             directas=DIRECTAS_ADMIN,
             prefijo="orq-admin",
         ),

@@ -9,7 +9,7 @@ from components.admin.constantes import (
     TIPOS_MOVIMIENTO_ADMIN,
     rango_periodo,
 )
-from components.admin.formato import dinero, fecha, numero, texto
+from components.admin.formato import dinero, fecha, fecha_hora, numero, texto
 from components.admin.graficos import grafico_grupos, grafico_ingresos
 from components.admin.menu import SECCIONES_ADMIN, montar_admin
 from components.admin.seguridad import conectar_sesion, exigir_admin
@@ -28,6 +28,7 @@ __all__ = [
     "dinero",
     "exigir_admin",
     "fecha",
+    "fecha_hora",
     "grafico_grupos",
     "grafico_ingresos",
     "montar_admin",

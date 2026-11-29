@@ -182,6 +182,7 @@ async def pagina_carrito_empresa() -> None:
                 "pedido_id": respuesta.get("pedido_id") or "",
                 "numero_serie": respuesta.get("numero_serie") or "",
                 "total": respuesta.get("total") or "",
+                "creado_en": respuesta.get("creado_en") or "",
                 "reutilizada": "1" if respuesta.get("reutilizada") else "0",
             }
         )

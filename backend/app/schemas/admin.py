@@ -3,9 +3,9 @@
 from datetime import date, datetime
 from decimal import Decimal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
-from app.models.catalogo import SectorEmpresa
+from app.models.catalogo import SECTORES_PRINCIPALES, SectorEmpresa
 from app.models.inventario import TipoMovimiento
 from app.schemas.catalogo import CategoriaRead, ProductoCreate, ProductoRead, ProductoUpdate
 from app.schemas.facturacion import FacturaResumen
@@ -140,6 +140,14 @@ class SectorEmpresaCambio(BaseModel):
     """Corrección del rubro asignado por defecto al registrar la empresa."""
 
     sector: SectorEmpresa
+
+    @field_validator("sector")
+    @classmethod
+    def sector_principal(cls, valor: SectorEmpresa) -> SectorEmpresa:
+        """El administrador solo puede asignar los sectores del catálogo activo."""
+        if valor not in SECTORES_PRINCIPALES:
+            raise ValueError("Elige tecnología, turismo o supermercado.")
+        return valor
 
 
 # ---------- Catálogo ----------

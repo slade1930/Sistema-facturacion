@@ -36,6 +36,7 @@ def _respuesta(factura, pedido_id: int, reutilizada: bool = False) -> CompraResp
         total=factura.total,
         pdf_url=f"/api/v1/facturas/{factura.id}/pdf",
         reutilizada=reutilizada,
+        creado_en=factura.fecha_creacion,
     )
 
 

@@ -63,27 +63,29 @@ def _respuestas(*, evaluado: bool = True, facturas: bool = True) -> dict[str, An
             "modelo": "modelo-de-prueba",
             "resultado": {"periodos": ["2026-12"], "valores": [150.0]},
         },
-        "/api/v1/historial": {
+        "/api/v1/admin/ml/anomalias": {
             "items": (
                 [
                     {
-                        "id": 7,
+                        "factura_id": 7,
                         "numero_serie": "FAC-2026-0007",
+                        "cliente_nombre": "Empresa de prueba",
+                        "fecha": "2026-11-27",
                         "total": "10.50",
+                        "puntaje_anomalia": 90.0,
+                        "motivo_anomalia": "Monto fuera de patron",
+                        "estado_contable": "emitida",
+                        "revision": {
+                            "estado": "pendiente",
+                            "nombre_usuario": None,
+                            "fecha": None,
+                        },
                     }
                 ]
                 if facturas
                 else []
-            )
-        },
-        "/api/v1/ml/anomalias/evaluar/7": {
-            "evaluado": evaluado,
-            "resultado": {
-                "factura_id": 7,
-                "puntaje_anomalia": 0.9,
-                "en_revision": True,
-                "motivo_anomalia": "Monto fuera de patron",
-            },
+            ),
+            "total": 1 if facturas else 0,
         },
     }
     return respuesta
@@ -102,12 +104,14 @@ async def test_admin_panel_muestra_metricas_y_llama_al_ml(monkeypatch):
         await user.should_see("Ingresos por mes")
         await user.should_see("Anomalías sugeridas por el modelo")
         await user.should_see("FAC-2026-0007")
-        await user.should_see("Estado: En revisión")
-        await user.should_see("Monto fuera de patron")
+        await user.should_see("Puntaje: 90 / 100")
+        await user.should_see("Motivo: Monto fuera de patron")
+        await user.should_see("Estado contable: emitida")
+        await user.should_see("Ver bandeja completa")
 
     rutas = [llamada[1] for llamada in api.llamadas]
     assert "/api/v1/ml/pronostico" in rutas
-    assert "/api/v1/ml/anomalias/evaluar/7" in rutas
+    assert "/api/v1/admin/ml/anomalias" in rutas
     assert "/api/v1/admin/panel/resumen" in rutas
     assert "/api/v1/admin/panel/ingresos" in rutas
     assert "/api/v1/admin/panel/productos" in rutas
@@ -121,7 +125,7 @@ async def test_admin_panel_sin_modelo_dice_sin_evaluar(monkeypatch):
     async with user_simulation(root=panel.pagina_panel) as user:
         await user.open("/")
         await user.should_see("Proyección: sin evaluar")
-        await user.should_see("Estado: sin evaluar")
+        await user.should_see("Puntaje: 90 / 100")
 
 
 @pytest.mark.anyio
@@ -131,17 +135,16 @@ async def test_admin_panel_sin_facturas_en_revision(monkeypatch):
 
     async with user_simulation(root=panel.pagina_panel) as user:
         await user.open("/")
-        await user.should_see("No hay facturas en revisión.")
+        await user.should_see("No hay sugerencias pendientes del modelo.")
 
-    assert not any(
-        llamada[1].startswith("/api/v1/ml/anomalias/evaluar/")
-        for llamada in api.llamadas
+    assert any(
+        llamada[1] == "/api/v1/admin/ml/anomalias" for llamada in api.llamadas
     )
 
 
-def test_admin_panel_evaluar_anomalia_tolera_respuesta_vacia():
+def test_admin_panel_listar_sugerencias_tolera_respuesta_vacia():
     class ApiVacia:
-        def post(self, ruta: str) -> None:
+        def get(self, ruta: str, params: Any = None) -> None:
             return None
 
-    assert panel.evaluar_anomalia(ApiVacia(), 7) == {}
+    assert panel.listar_sugerencias(ApiVacia()) == []
