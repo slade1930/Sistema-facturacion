@@ -3,7 +3,7 @@
 El proyecto utiliza una arquitectura por capas, donde cada capa se comunica con la siguiente para mantener el código organizado.
 
 ## Capas del Sistema
-1. **Pantalla (UI - NiceGUI):** Formularios de login, panel de admin, portal de empresas y facturación.
+1. **Pantalla (UI - NiceGUI):** Formularios y vistas para el usuario. Vive en `ui/`. Utiliza el **Sistema de Diseño "Acetato"**, una arquitectura de estilos basada en capas (`tokens.css`, `base.css`, `layout.css`, `componentes.css`, `paginas.css`) con variables CSS, fuentes locales (Bricolage Grotesque y Onest) y efectos de vidrio/transparencia.
 2. **API (FastAPI): ** Recibe las peticiones HTTP y valida los tokens de sesión. (`backend/app/api/`)
 3. **Esquemas (Pydantic):** Valida los datos de entrada y salida. (`backend/app/schemas/`)
 4. **Servicios: ** Lógica de negocio (cálculos de ITBMS, numeración, HMAC, inventario). (`backend/app/services/`)
