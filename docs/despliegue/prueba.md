@@ -1,4 +1,4 @@
-# Pruebas 
+# Pruebas
 
 Explicación de cómo ejecutar las pruebas automatizadas del backend del sistema de facturación, dónde se encuentran organizadas y qué requisitos necesitan para ejecutarse correctamente.
 
@@ -24,11 +24,13 @@ Entre las dependencias principales se encuentran SQLAlchemy, Alembic, psycopg y 
 
 Las pruebas se encuentran dentro de `backend/tests/`, organizadas de la siguiente manera:
 
-- backend/tests/models/ 
+- backend/tests/models/
 - backend/tests/services/
 - backend/tests/conftest.py
 - backend/tests/api/
-- 
+- backend/tests/ml/
+- backend/tests/fixtures/
+
 ### Pruebas de modelos
 
 La carpeta `models/` contiene pruebas relacionadas con los modelos y el acceso a la base de datos.
@@ -47,11 +49,27 @@ La carpeta `api/` contiene pruebas relacionadas con los endpoints y la seguridad
 
 Se verifican la autenticación mediante API Key, el estado de la API, las operaciones de creación, consulta, anulación y duplicación de facturas, el historial, el cálculo del carrito, la configuración del logotipo y la gestión y facturación de pedidos B2B.
 
+### Pruebas de ML
+
+La carpeta ml/ contiene pruebas relacionadas con el funcionamiento del módulo de aprendizaje automático y el asistente del sistema de facturación.
+
+Se verifican la estructura de los módulos de ML, las dependencias del entorno, la generación y validación de datos, la clasificación de intenciones, las consultas al catálogo de facturación, el entrenamiento y la evaluación del modelo, la generación de predicciones y el funcionamiento de la API del asistente.
+
+### Prueba de fixtures
+
+El directorio fixtures/ contiene archivos SQL para preparar datos de prueba. El archivo `usuarios_prueba.sql` registra una cuenta de administrador y una cuenta de empresa, junto con su cliente B2B asociado. También permite cargar los registros sin duplicarlos y actualiza los contadores de identificadores de la base de datos.
+
+Para cargar estos usuarios en PostgreSQL:
+```bash
+docker compose exec -T db psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" \
+  < backend/tests/fixtures/usuarios_prueba.sql
+```
+
 ### Archivo conftest.py
 
 El archivo `conftest.py` contiene configuración compartida para pytest.
 
-Agrega la carpeta `backend/` a la ruta de búsqueda de Python para que las pruebas puedan importar los módulos de la aplicación. Y registra la marca `integration`, utilizada para identificar pruebas de integración que requieren `DATABASE_URL`.
+Agrega la carpeta `backend/` a la ruta de búsqueda de Python para que las pruebas puedan importar los módulos de la aplicación. Y registra la marca `integration`, utilizada para identificar pruebas de integración que requieren `DATABASE_URL`, y establece claves de prueba para la autenticación mediante API Key y la verificación HMAC cuando estas variables no están definidas en el entorno.
 
 ## Cómo ejecutar las pruebas con Docker
 

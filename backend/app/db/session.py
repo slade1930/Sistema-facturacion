@@ -1,4 +1,3 @@
-import os
 from collections.abc import Generator
 
 from sqlalchemy import create_engine
@@ -6,18 +5,15 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from app.core.config import settings
 
-URL_POR_DEFECTO = settings.DATABASE_URL
-
 _engine = None
 _SessionLocal = None
 
 
 def get_engine():
-    """Crea el motor una sola vez. La URL viene del entorno o de settings."""
+    """Crea el motor una sola vez con la URL de Neon del entorno."""
     global _engine
     if _engine is None:
-        url = os.getenv("DATABASE_URL", URL_POR_DEFECTO)
-        _engine = create_engine(url, pool_pre_ping=True, future=True)
+        _engine = create_engine(settings.DATABASE_URL, pool_pre_ping=True, future=True)
     return _engine
 
 

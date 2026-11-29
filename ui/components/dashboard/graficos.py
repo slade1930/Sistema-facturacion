@@ -32,10 +32,10 @@ def grafico(facturas: list[dict[str, Any]]) -> None:
             with ui.element("div").classes("w-full"):
                 ui.label(f"{fecha} · {importe:.2f}").classes("orq-bloque-ayuda")
                 ui.html(
-                    '<div class="w-full" style="background:#eee;border-radius:8px;height:8px">'
-                    '<div style="height:8px;border-radius:8px;background:#6C2BD9;width:'
-                    + str(_ancho(importe, mayor))
-                    + '%"></div></div>',
+                    '<div class="acetato-barra-fondo w-full">'
+                    '<div class="acetato-barra-relleno" '
+                    f'style="--acetato-barra-factor:{_ancho(importe, mayor) / 100:.2f}"></div>'
+                    "</div>",
                     sanitize=False,
                 )
 

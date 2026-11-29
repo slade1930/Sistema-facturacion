@@ -34,6 +34,19 @@ Sus principales características son:
 
 Además, utiliza un volumen para acceder a los modelos de aprendizaje automático almacenados en backend/ml_models.
 
+### 1.3. Servicio ui
+
+Este servicio contiene la interfaz de usuario del sistema.
+
+Sus principales características son:
+
+- Construye su imagen utilizando el Dockerfile de la carpeta `ui`.
+- Espera a que el servicio backend haya iniciado.
+- Utiliza la variable `BACKEND_URL` para comunicarse con la API mediante el nombre del servicio `backend`.
+- Recibe la variable `API_KEY` para la autenticación al comunicarse con el backend.
+- Expone el puerto 8080 para permitir el acceso a la interfaz.
+- Utiliza un volumen para conservar los archivos multimedia almacenados en `/app/media`.
+
 ## 2. Volumen de datos
 
 Docker Compose utiliza los siguientes volúmenes:
@@ -53,6 +66,14 @@ El backend utiliza la siguiente configuración:
 `./backend/ml_models:/app/ml_models`
 
 Permite acceder desde el contenedor a los modelos almacenados en la carpeta backend/ml_models del proyecto.
+
+### 2.3. Volumen ui_media
+
+Está asociado al directorio de almacenamiento de archivos multimedia de la interfaz:
+
+`/app/media`
+
+Permite conservar los archivos multimedia aunque se detengan o eliminen los contenedores.
 
 ## 3. Comandos principales
 
@@ -116,7 +137,7 @@ Para detener los servicios y eliminar también los volúmenes asociados, se util
 docker compose down -v
 ```
 
-**Advertencia:** Este comando elimina el volumen `postgres_data` y, por tanto, borra los datos de la base de datos local almacenados.
+**Advertencia:** Este comando elimina el volumenes `postgres_data` y`ui_media`, por lo que se perderán los datos de PostgreSQL y los archivos multimedia almacenados en la UI.
 
 Debe utilizarse únicamente cuando se desee reiniciar la base de datos desde cero y se tenga claro que se perderá la información almacenada.
 
@@ -129,3 +150,5 @@ Debe utilizarse únicamente cuando se desee reiniciar la base de datos desde cer
 - La variable FACTURA_HMAC_KEY se utiliza para configurar la clave de seguridad relacionada con la firma de facturas.
 - Dentro de Docker, el backend utiliza el nombre del servicio db para conectarse a PostgreSQL.
 - La carpeta backend/ml_models se monta dentro del contenedor para permitir el acceso a los modelos de aprendizaje automático.
+- La variable FACTURA_VERIFICACION_BASE_URL permite configurar la URL base pública utilizada para la verificación de facturas.
+- La interfaz utiliza BACKEND_URL para comunicarse con el backend y API_KEY para la autenticación.

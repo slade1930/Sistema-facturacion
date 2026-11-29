@@ -5,27 +5,22 @@ from typing import Any
 
 from nicegui import ui
 
+from components.acetato import (
+    carpeta_ofertas,
+    estado_cargando,
+    estado_vacio,
+    ficha_producto,
+)
 from components.forms import (
     boton_enlace,
     boton_orquidea,
     campo_orquidea,
     mostrar_error,
     notificar,
-    numero_orquidea,
     selector_orquidea,
 )
 from components.portal import montar_portal
-from components.shared import (
-    en_oferta,
-    estado_cargando,
-    estado_vacio,
-    precio_con_descuento,
-)
-from pages.catalogo.catalogo import (
-    agregar_al_carrito,
-    opciones_empaque,
-    url_imagen,
-)
+from pages.catalogo.catalogo import agregar_al_carrito, opciones_empaque
 from state import auth
 from state.cliente_api import ErrorApi
 from state.sesion import actualizar_contador, sesion
@@ -46,42 +41,41 @@ def listar_productos(
     return api.get("/api/v1/productos", params=parametros)
 
 
-def _valor(datos: dict[str, Any], clave: str) -> str:
-    valor = datos.get(clave)
-    return "" if valor is None else str(valor)
-
-
 @ui.page("/portal/catalogo")
 async def pagina_catalogo_empresa() -> None:
     await auth.conectar()
     if not auth.exigir_sesion():
         return
     montar_portal("Catálogo de mi sector", ruta_activa="/portal/catalogo")
+    api = auth.cliente_portal()
 
     mensajes = ui.column().classes("w-full")
-    productos = ui.column().classes("w-full gap-3")
-    with ui.element("div").classes("orq-filtros w-full"):
+    carpeta_zone = ui.column().classes("w-full acetato-zona-ofertas")
+    productos = ui.column().classes("w-full acetato-rejilla-productos")
+    with ui.element("div").classes("orq-filtros w-full acetato-filtros"):
         busqueda = campo_orquidea("Buscar producto", placeholder="Nombre o SKU")
         categoria = selector_orquidea("Categoría", {"": "Todas"}, value="")
 
-    def agregar(producto: dict[str, Any], envase: Any, cantidad: Any) -> None:
+    def agregar(producto: dict[str, Any], cantidad: float, envase: str) -> None:
         if not producto.get("estado_activo", True):
             notificar("Este producto no está disponible.", tipo="warning")
             return
-        total = float(cantidad.value or 0)
-        if total <= 0:
+        if float(cantidad or 0) <= 0:
             notificar("Elige una cantidad mayor a cero.", tipo="warning")
             return
-        empaque = str(envase.value or "caja")
-        if empaque not in opciones_empaque(producto):
+        if envase not in opciones_empaque(producto):
             notificar("Presentación no disponible para este producto.", tipo="warning")
             return
-        agregar_al_carrito(sesion.carrito, producto, empaque, total)
+        agregar_al_carrito(sesion.carrito, producto, envase, float(cantidad))
         actualizar_contador(sesion.carrito)
         notificar("Producto añadido al carrito.")
 
     def pintar(datos: list[dict[str, Any]]) -> None:
         productos.clear()
+        carpeta_zone.clear()
+        sector = str((auth.datos_usuario().get("empresa") or {}).get("sector") or "")
+        with carpeta_zone:
+            carpeta_ofertas(datos, sector=sector)
         if not datos:
             with productos:
                 estado_vacio(
@@ -89,86 +83,16 @@ async def pagina_catalogo_empresa() -> None:
                     "Prueba con otro nombre o categoría.",
                 )
             return
-        for indice, producto in enumerate(datos):
+        for producto in datos:
             with productos:
-                disponible = bool(producto.get("estado_activo", True))
-                url = url_imagen(producto)
-                acentos = (
-                    "border-top: 3px solid var(--orq-fucsia)",
-                    "border-left: 3px solid var(--orq-fucsia)",
+                ficha_producto(
+                    producto,
+                    al_agregar=agregar,
+                    envases=opciones_empaque(producto),
+                    disponible=bool(producto.get("estado_activo", True)),
                 )
-                with ui.element("article").classes("orq-entrada w-full").style(
-                    f"{acentos[indice % len(acentos)]}; "
-                    "box-shadow: none !important"
-                ):
-                    if url:
-                        ui.image(url).classes(
-                            "orq-imagen-producto w-20 h-20 object-contain mb-2"
-                        )
-                    ui.label(str(producto["nombre"])).classes("orq-entrada-titulo")
-                    ui.label(f"SKU: {_valor(producto, 'sku')}").classes("orq-ayuda")
-                    if _valor(producto, "marca"):
-                        ui.label(f"Marca: {_valor(producto, 'marca')}").classes(
-                            "orq-ayuda"
-                        )
-                    if _valor(producto, "presentacion"):
-                        ui.label(
-                            f"Presentación: {_valor(producto, 'presentacion')}"
-                        ).classes("orq-ayuda")
-                    if not disponible:
-                        ui.label("No disponible").classes("orq-ayuda")
-                    descuento = _valor(producto, "descuento_pct") or "0"
-                    if en_oferta(producto):
-                        ui.label(f"Oferta {descuento} %").classes(
-                            "orq-sello orq-sello--neutro"
-                        )
-                    with ui.column().classes("gap-0 mt-2"):
-                        ui.label(
-                            f"Unidad: {precio_con_descuento(producto.get('precio_unidad'), descuento)}"
-                            + (
-                                f" (antes {_valor(producto, 'precio_unidad')})"
-                                if en_oferta(producto)
-                                else ""
-                            )
-                        ).classes("orq-resumen tabular-nums")
-                        ui.label(
-                            f"Caja: {precio_con_descuento(producto.get('precio_caja'), descuento)}"
-                            + (
-                                f" (antes {_valor(producto, 'precio_caja')})"
-                                if en_oferta(producto)
-                                else ""
-                            )
-                        ).classes("orq-resumen tabular-nums")
-                        if producto.get("permite_media_caja") and producto.get(
-                            "precio_media_caja"
-                        ) is not None:
-                            ui.label(
-                                f"Media caja: {precio_con_descuento(producto.get('precio_media_caja'), descuento)}"
-                                + (
-                                    f" (antes {_valor(producto, 'precio_media_caja')})"
-                                    if en_oferta(producto)
-                                    else ""
-                                )
-                            ).classes("orq-resumen tabular-nums")
-                    with ui.row().classes("w-full items-end gap-3 mt-3"):
-                        envase = selector_orquidea(
-                            "Presentación",
-                            opciones_empaque(producto),
-                            value="caja",
-                            buscar=False,
-                        )
-                        cantidad = numero_orquidea(
-                            "Cantidad", value=1, min=0.01, precision=2
-                        )
-                        boton = boton_orquidea(
-                            "Añadir al carrito",
-                            lambda p=producto, e=envase, c=cantidad: agregar(p, e, c),
-                        )
-                        if not disponible:
-                            boton.disable()
 
     async def cargar() -> None:
-        api = auth.cliente_portal()
         mensajes.clear()
         productos.clear()
         with productos:
@@ -199,7 +123,6 @@ async def pagina_catalogo_empresa() -> None:
     async def filtrar() -> None:
         seleccion = categoria.value
         id_categoria = int(seleccion) if seleccion not in (None, "") else None
-        api = auth.cliente_portal()
         mensajes.clear()
         try:
             datos = await asyncio.to_thread(
@@ -215,7 +138,7 @@ async def pagina_catalogo_empresa() -> None:
 
     busqueda.on("keydown.enter", lambda *args: asyncio.create_task(filtrar()))
     categoria.on_value_change(lambda *args: asyncio.create_task(filtrar()))
-    with ui.row().classes("orq-barra-acciones w-full"):
+    with ui.row().classes("orq-barra-acciones w-full acetato-filtros-acciones"):
         boton_orquidea("Buscar", lambda: asyncio.create_task(filtrar()))
         boton_enlace("Ver carrito", "/portal/carrito", variante="secundario")
 

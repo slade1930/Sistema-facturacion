@@ -1,5 +1,9 @@
 """Catálogo global: productos y categorías del administrador; etapa C2."""
 
+import asyncio
+import base64
+import json
+from datetime import datetime, timezone
 from typing import Any
 
 from nicegui import ui
@@ -15,7 +19,8 @@ from components.admin import (
     texto,
 )
 from components.admin.constantes import OPCIONES_STOCK
-from components.admin.formato import dinero
+from components.admin.formato import dinero, fecha_hora
+from components.acetato import ficha_producto, panel_vidrio
 from components.forms import (
     boton_orquidea,
     campo_orquidea,
@@ -80,6 +85,20 @@ COLUMNAS_PRODUCTOS = (
         "align": "right",
     },
     {"name": "estado", "label": "Estado", "field": "estado", "align": "left"},
+    {
+        "name": "fecha_creacion",
+        "label": "Creado",
+        "field": "fecha_creacion",
+        "align": "left",
+        "hora": True,
+    },
+    {
+        "name": "fecha_actualizacion",
+        "label": "Actualizado",
+        "field": "fecha_actualizacion",
+        "align": "left",
+        "hora": True,
+    },
 )
 
 COLUMNAS_CATEGORIAS = (
@@ -102,12 +121,32 @@ def listar_categorias(api: Any, filtros: dict[str, Any]) -> dict[str, Any]:
     return api.get("/api/v1/admin/catalogo/categorias", params=filtros)
 
 
+def obtener_producto(api: Any, producto_id: int) -> dict[str, Any]:
+    """Lee la ficha completa antes de editar, con sus fechas de auditoría."""
+    respuesta = api.get(f"/api/v1/admin/catalogo/productos/{producto_id}")
+    return dict(respuesta) if isinstance(respuesta, dict) else {}
+
+
 def guardar_producto(
     api: Any, producto_id: int | None, datos: dict[str, Any]
 ) -> dict[str, Any]:
     if producto_id is None:
         return api.post("/api/v1/admin/catalogo/productos", json=datos)
     return api.put(f"/api/v1/admin/catalogo/productos/{producto_id}", json=datos)
+
+
+def guardar_imagen_producto(
+    api: Any,
+    producto_id: int,
+    nombre: str,
+    contenido: bytes,
+    tipo: str,
+) -> dict[str, Any]:
+    """Sube la foto del producto al endpoint de administración."""
+    return api.post(
+        f"/api/v1/admin/catalogo/productos/{producto_id}/imagen",
+        files={"archivo": (nombre, contenido, tipo)},
+    )
 
 
 def guardar_categoria(
@@ -166,6 +205,28 @@ def _decimal(valor: Any) -> str:
     return str(valor)
 
 
+def _etiquetar_subida() -> None:
+    """Nombre accesible para el botón y el input que genera Quasar."""
+    etiqueta = json.dumps("Seleccionar imagen del producto")
+    try:
+        ui.run_javascript(
+            "setTimeout(() => {"
+            "document.querySelectorAll('.q-uploader').forEach((raiz) => {"
+            "const boton = raiz.querySelector('[role=\"button\"]');"
+            "const entrada = raiz.querySelector('input[type=\"file\"]');"
+            f"if (boton) boton.setAttribute('aria-label', {etiqueta});"
+            f"if (entrada) entrada.setAttribute('aria-label', {etiqueta});"
+            "if (boton && entrada && boton.contains(entrada)) {"
+            "boton.parentElement.appendChild(entrada);"
+            "}"
+            "if (entrada) entrada.style.display = 'none';"
+            "});"
+            "}, 100)"
+        )
+    except Exception:
+        pass
+
+
 @ui.page("/admin/catalogo")
 async def pagina_catalogo_admin() -> None:
     await conectar_sesion()
@@ -173,10 +234,16 @@ async def pagina_catalogo_admin() -> None:
         return
     montar_admin("Productos del catálogo", ruta_activa="/admin/catalogo")
 
+    api = cliente_admin()
     mensajes = ui.column().classes("w-full")
     editando: dict[str, Any] = {"id": None}
     categorias: dict[int, str] = {}
     seleccion: dict[str, Any] = {"id": None}
+    imagen_pendiente: dict[str, Any] = {}
+    lectura_imagen: dict[str, Any] = {
+        "activa": False,
+        "evento": asyncio.Event(),
+    }
 
     with ui.row().classes("w-full items-end gap-3"):
         busqueda = campo_orquidea("Buscar producto")
@@ -211,8 +278,29 @@ async def pagina_catalogo_admin() -> None:
             descuento = numero_orquidea(
                 "Descuento %", value=0, min=0, max=90, precision=2
             )
+        with ui.row().classes("w-full items-end gap-3"):
+            ui.upload(
+                label="Imagen del producto",
+                auto_upload=True,
+                max_file_size=5 * 1024 * 1024,
+                max_files=1,
+                on_upload=lambda event: recibir_imagen(event),
+                on_rejected=lambda event: rechazar_imagen(event),
+            ).classes("orq-campo w-full")
+            vista_imagen = ui.label("PNG, JPG o WEBP · hasta 5 MB").classes(
+                "orq-ayuda"
+            )
+            previsualizacion = ui.image().classes(
+                "hidden w-24 h-24 object-cover rounded border"
+            )
+            imagen_guardada = ui.image().classes(
+                "hidden w-24 h-24 object-cover rounded border"
+            )
+            _etiquetar_subida()
+        auditoria = ui.label("").classes("orq-bloque-ayuda")
         with ui.row().classes("orq-admin-acciones w-full"):
             boton_orquidea("Guardar producto", lambda: guardar())
+            boton_orquidea("Cambiar imagen", lambda: cambiar_imagen(), variante="secundario")
             boton_orquidea(
                 "Nuevo producto", lambda: limpiar_formulario(), variante="secundario"
             )
@@ -220,10 +308,11 @@ async def pagina_catalogo_admin() -> None:
     tabla_zone = ui.column().classes("w-full")
     with tabla_zone:
         estado_cargando(3)
+    vista_zone = ui.column().classes("w-full acetato-vista-previa")
 
     def cargar_categorias() -> None:
         try:
-            respuesta = listar_categorias(cliente_admin(), {"limite": LIMITE})
+            respuesta = listar_categorias(api, {"limite": LIMITE})
         except Exception:
             return
         items = list(respuesta.get("items") or [])
@@ -244,7 +333,7 @@ async def pagina_catalogo_admin() -> None:
         if categoria_filtro.value:
             filtros["categoria_id"] = categoria_filtro.value
         try:
-            respuesta = listar_productos(cliente_admin(), filtros)
+            respuesta = listar_productos(api, filtros)
         except ErrorApi as error:
             mostrar_error(mensajes, error)
             return
@@ -270,7 +359,55 @@ async def pagina_catalogo_admin() -> None:
                     buscar=True,
                 )
                 boton_orquidea("Editar", lambda: editar(elegido.value))
+        vista_zone.clear()
+        if items:
+            with vista_zone, panel_vidrio(titulo="Vista previa de la ficha"):
+                ficha_producto(items[0], gestion=True)
         seleccion["elegido"] = None
+
+    def ocultar_previsualizacion() -> None:
+        previsualizacion.classes("hidden")
+
+    async def recibir_imagen(event: Any) -> None:
+        archivo = event.file
+        lectura_imagen["activa"] = True
+        lectura_imagen["evento"].clear()
+        try:
+            contenido = await archivo.read()
+        except Exception:
+            contenido = None
+        finally:
+            lectura_imagen["activa"] = False
+            lectura_imagen["evento"].set()
+        if contenido is None:
+            imagen_pendiente.clear()
+            ocultar_previsualizacion()
+            vista_imagen.text = "PNG, JPG o WEBP · hasta 5 MB"
+            ui.notify("No pudimos leer el archivo elegido.", type="negative")
+            return
+        tipo = str(archivo.content_type or "application/octet-stream")
+        imagen_pendiente.update(
+            {
+                "nombre": archivo.name,
+                "contenido": contenido,
+                "tipo": tipo,
+            }
+        )
+        datos = base64.b64encode(contenido).decode("ascii")
+        previsualizacion.src = f"data:{tipo};base64,{datos}"
+        previsualizacion.classes(remove="hidden")
+        vista_imagen.text = f"Imagen lista: {archivo.name}"
+
+    def rechazar_imagen(_evento: Any) -> None:
+        """Quasar rechazó el archivo en el navegador, antes de subirlo."""
+        imagen_pendiente.clear()
+        ocultar_previsualizacion()
+        vista_imagen.text = "PNG, JPG o WEBP · hasta 5 MB"
+        ui.notify(
+            "La imagen fue rechazada: elige un solo archivo "
+            "PNG, JPG o WEBP de hasta 5 MB.",
+            type="warning",
+        )
 
     def limpiar_formulario() -> None:
         editando["id"] = None
@@ -281,29 +418,22 @@ async def pagina_catalogo_admin() -> None:
         unidades.value = 1
         descuento.value = 0
         categoria_form.value = None
+        imagen_pendiente.clear()
+        ocultar_previsualizacion()
+        imagen_guardada.classes("hidden")
+        imagen_guardada.set_source("")
+        auditoria.text = ""
+        vista_imagen.text = "PNG, JPG o WEBP · hasta 5 MB"
 
     def editar(producto_id: Any) -> None:
         if producto_id is None:
             ui.notify("Elige un producto.", type="warning")
             return
         try:
-            respuesta = listar_productos(
-                cliente_admin(), {"limite": LIMITE, "solo_activos": False}
-            )
+            producto = obtener_producto(api, int(producto_id))
         except Exception:
-            ui.label("No pudimos cargar el producto. Inténtalo de nuevo.").classes(
-                "orq-error"
-            )
-            return
-        producto = next(
-            (
-                item
-                for item in list(respuesta.get("items") or [])
-                if int(item.get("id") or 0) == int(producto_id)
-            ),
-            None,
-        )
-        if producto is None:
+            producto = {}
+        if not producto:
             ui.notify("No encontramos ese producto.", type="warning")
             return
         editando["id"] = int(producto_id)
@@ -324,9 +454,69 @@ async def pagina_catalogo_admin() -> None:
         existencias.value = numero(producto.get("existencias"))
         unidades.value = int(producto.get("unidades_por_caja") or 1)
         categoria_form.value = producto.get("categoria_id")
+        imagen_pendiente.clear()
+        ocultar_previsualizacion()
+        imagen_actual = str(producto.get("imagen") or "")
+        if imagen_actual:
+            imagen_guardada.set_source(imagen_actual)
+            imagen_guardada.classes(remove="hidden")
+            vista_imagen.text = "Imagen actual: selecciona un archivo para reemplazarla"
+        else:
+            imagen_guardada.classes("hidden")
+            imagen_guardada.set_source("")
+            vista_imagen.text = "PNG, JPG o WEBP · hasta 5 MB"
+        auditoria.text = (
+            "Creado: "
+            + fecha_hora(producto.get("fecha_creacion"))
+            + " · Actualizado: "
+            + fecha_hora(producto.get("fecha_actualizacion"))
+        )
 
-    def guardar() -> None:
+    async def cambiar_imagen() -> None:
+        """Actualiza solo la imagen del producto elegido, sin tocar sus datos."""
+        if editando["id"] is None:
+            ui.notify("Primero elige un producto y pulsa «Editar».", type="warning")
+            return
+        if not imagen_pendiente:
+            ui.notify("Elige una imagen PNG, JPG o WEBP.", type="warning")
+            return
+        if lectura_imagen["activa"]:
+            try:
+                await asyncio.wait_for(lectura_imagen["evento"].wait(), timeout=15)
+            except asyncio.TimeoutError:
+                ui.notify("La imagen todavía se está leyendo.", type="warning")
+                return
+        try:
+            await asyncio.to_thread(
+                guardar_imagen_producto,
+                api,
+                int(editando["id"]),
+                str(imagen_pendiente["nombre"]),
+                bytes(imagen_pendiente["contenido"]),
+                str(imagen_pendiente["tipo"] or "application/octet-stream"),
+            )
+        except Exception as error:
+            mostrar_error(mensajes, error)
+            return
+        ui.notify(f"Imagen actualizada: {fecha_hora(datetime.now(timezone.utc))}.")
+        imagen_pendiente.clear()
+        ocultar_previsualizacion()
+        editar(editando["id"])
+
+    async def guardar() -> None:
         mensajes.clear()
+        if lectura_imagen["activa"]:
+            try:
+                await asyncio.wait_for(
+                    lectura_imagen["evento"].wait(), timeout=15
+                )
+            except asyncio.TimeoutError:
+                ui.notify(
+                    "La imagen todavía se está leyendo; "
+                    "inténtalo de nuevo en unos segundos.",
+                    type="warning",
+                )
+                return
         if not nombre.value or not sku.value:
             ui.notify("Completa el nombre y el SKU.", type="warning")
             return
@@ -356,7 +546,9 @@ async def pagina_catalogo_admin() -> None:
         else:
             datos["existencias"] = _decimal(existencias.value)
         try:
-            guardar_producto(cliente_admin(), editando["id"], datos)
+            producto = await asyncio.to_thread(
+                guardar_producto, api, editando["id"], datos
+            )
         except ErrorApi as error:
             mostrar_error(mensajes, error)
             return
@@ -366,7 +558,37 @@ async def pagina_catalogo_admin() -> None:
             )
             return
         ui.notify("Producto guardado.")
-        limpiar_formulario()
+        editando["id"] = int(producto["id"])
+
+        imagen_fallida = False
+        if imagen_pendiente:
+            try:
+                await asyncio.to_thread(
+                    guardar_imagen_producto,
+                    api,
+                    int(producto["id"]),
+                    str(imagen_pendiente["nombre"]),
+                    bytes(imagen_pendiente["contenido"]),
+                    str(imagen_pendiente["tipo"] or "application/octet-stream"),
+                )
+            except ErrorApi as error:
+                mostrar_error(mensajes, error)
+                imagen_fallida = True
+            except Exception:
+                imagen_fallida = True
+            if imagen_fallida:
+                ui.notify(
+                    "El producto se guardó, pero la imagen no. "
+                    "Vuelve a pulsar «Guardar producto» para reintentar.",
+                    type="warning",
+                )
+            else:
+                ui.notify("Imagen del producto actualizada.")
+
+        # Si la imagen falló se conserva el formulario y el id del producto:
+        # el siguiente «Guardar» actualiza el producto y reintenta la subida.
+        if not imagen_fallida:
+            limpiar_formulario()
         cargar_categorias()
         cargar()
 
@@ -498,6 +720,7 @@ async def pagina_categorias_admin() -> None:
 __all__ = [
     "filtrar_stock",
     "guardar_categoria",
+    "guardar_imagen_producto",
     "guardar_producto",
     "listar_categorias",
     "listar_productos",

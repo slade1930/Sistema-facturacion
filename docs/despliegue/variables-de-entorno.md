@@ -1,51 +1,67 @@
 # Variables de entorno
 
-El sistema de facturación utiliza variables de entorno para configurar la conexión con la base de datos y los parámetros de seguridad de la aplicación.
+El equipo comparte una sola base en Neon y un solo buckets de imágenes en Cloudinary. Los valores reales van en `.env.local`, que está en `.gitignore`. **Nunca** los pongas en el repo, en un issue ni en el PR.
 
-El proyecto de sistema de facturación tiene dos archivos de ejemplo para configurar las variables de entorno:
+## Cómo configurarte
 
-.env.example (raíz del proyecto): contiene las variables necesarias para configurar el entorno utilizado por Docker Compose, incluyendo la conexión con PostgreSQL y las claves de seguridad.
+```bash
+git pull
+cp .env.example .env.local
+# Pedí los valores reales al líder por un canal privado y pegalos en .env.local
+alembic upgrade head
+```
 
-backend/.env.example: contiene las variables necesarias para configurar el backend cuando se ejecuta directamente fuera de Docker.
+Con Docker, pasá el archivo a Compose:
 
-Para utilizar estos archivos, se debe crear una copia llamada `.env` y configurar los valores necesarios.
+```bash
+docker compose --env-file .env.local up --build
+```
 
-## 1. Variables del archivo .env.example (raíz)
+Fuera de Docker, el backend lee `.env.local` desde la raíz o desde `backend/`.
 
-| Variable | Descripción | Valor de ejemplo |
+## Variables
+
+| Variable | Para qué sirve | Ejemplo falso |
 |---|---|---|
-| POSTGRES_USER | Usuario utilizado para acceder a PostgreSQL. | factura |
-| POSTGRES_PASSWORD | Contraseña del usuario de PostgreSQL. | factura |
-| POSTGRES_DB | Nombre de la base de datos que utilizará PostgreSQL. | factura |
-| DATABASE_URL | Dirección de conexión que utiliza el backend dentro de Docker. El host es el servicio `db`. | postgresql+psycopg://factura:factura@db:5432/factura |
-| FACTURA_HMAC_KEY | Clave secreta utilizada para firmar y verificar los códigos de las facturas. | cambia_esta_clave_hmac_larga |
+| `DATABASE_URL` | URL pooler de Neon que usa la aplicación. | `postgresql+psycopg://usuario:clave@ep-ejemplo-pooler.region.aws.neon.tech/sistema_facturacion?sslmode=require` |
+| `DATABASE_URL_UNPOOLED` | URL directa para Alembic. Opcional: si falta, se deriva de `DATABASE_URL` quitando `-pooler`. | `postgresql+psycopg://usuario:clave@ep-ejemplo.region.aws.neon.tech/sistema_facturacion?sslmode=require` |
+| `CLOUDINARY_CLOUD_NAME` | Nombre del cloud de Cloudinary. | `tu-cloud` |
+| `CLOUDINARY_API_KEY` | Clave pública de la API de Cloudinary. | `000000000000000` |
+| `CLOUDINARY_API_SECRET` | Secreto de la API de Cloudinary. | `cambia_este_valor` |
+| `FACTURA_HMAC_KEY` | Firma de los códigos de verificación de facturas. | `cambia_esta_clave` |
+| `API_KEY` | Encabezado `X-API-Key` de la API. | `cambia_esta_clave` |
+| `FACTURA_VERIFICACION_BASE_URL` | URL pública base para el QR. | `http://localhost:8000` |
+| `BACKEND_URL` | URL base del backend que usa la interfaz. | `http://localhost:8000` |
+| `UI_PORT` | Puerto en el que se publica la interfaz NiceGUI. | `8080` |
+| `UI_STORAGE_SECRET` | Secreto propio del almacenamiento de la pestaña de la interfaz. | `cambia_este_valor` |
+| `MIN_EMPRESAS` | Empresas distintas mínimas para usar un ranking agregado. | `3` |
+| `K` | Peso del historial propio: pedidos / (pedidos + K). | `5` |
+| `DECAIMIENTO_DIAS` | Semivida, en días, de un pedido dentro del puntaje por sector. | `90` |
+| `VENTANA_DIAS` | Antigüedad máxima, en días, de los pedidos que entran al ranking. | `365` |
 
-## 2. Variables del archivo backend/.env.example
+Las cuatro variables de recomendaciones son opcionales: si no las definís, se usan los valores por defecto que se muestran arriba. Se pueden ajustar en `.env.local` sin tocar código.
 
-| Variable | Descripción | Valor de ejemplo |
+El servicio `db` de Docker sigue existiendo solo con el perfil `local-db` para pruebas aisladas. Para usarlo hace falta `docker compose --profile local-db up db` y una `DATABASE_URL` distinta; el flujo compartido ya no lo necesita.
+
+## Variables del perfil `local-db`
+
+Si levantás PostgreSQL solo para pruebas aisladas, Compose usa estos valores:
+
+| Variable | Para qué sirve | Ejemplo falso |
 |---|---|---|
-| DATABASE_URL | Dirección de conexión a PostgreSQL cuando el backend se ejecuta fuera de Docker. El host es `localhost`. | postgresql+psycopg://factura:factura@localhost:5432/factura |
-| FACTURA_HMAC_KEY | Clave secreta utilizada para firmar y verificar los códigos de las facturas. | cambia_esta_clave_hmac_larga |
-| FACTURA_HMAC_KEY | Clave secreta utilizada para firmar y verificar los códigos de las facturas. | cambia_esta_clave_hmac_larga |
+| `POSTGRES_USER` | Usuario de PostgreSQL en el contenedor local. | `factura` |
+| `POSTGRES_PASSWORD` | Contraseña del usuario local. | `factura` |
+| `POSTGRES_DB` | Nombre de la base local. | `factura` |
 
-## 3. Importancia de FACTURA_HMAC_KEY
+Con ese perfil, `DATABASE_URL` usa `db` como host dentro de Compose y `localhost` cuando el backend corre fuera de Docker. En el flujo compartido se usa la URL de Neon de la tabla anterior.
 
-La variable `FACTURA_HMAC_KEY` contiene una clave secreta utilizada para los mecanismos de firma y verificación de las facturas.
+## Seguridad de las claves
 
-Cada desarrollador debe configurar su propia clave en su archivo `.env`.
+`FACTURA_HMAC_KEY` firma y verifica los códigos de las facturas. `API_KEY` autentica las solicitudes a la API mediante el encabezado `X-API-Key`. Cada desarrollador debe configurar sus propios valores en `.env.local`.
 
 **Advertencias de seguridad:**
 
-- Nunca se debe subir la clave real al repositorio.
-- No se deben compartir claves secretas públicamente.
+- Nunca subas la clave real al repositorio.
+- No compartas claves secretas públicamente.
 - El valor incluido en `.env.example` es solamente ilustrativo.
-- Para un entorno real se debe utilizar una clave larga, aleatoria y privada.
-
-## 4. Diferencia entre los valores de DATABASE_URL
-
-El valor de `DATABASE_URL` depende de dónde se ejecute el backend:
-
-- Dentro de Docker: utiliza `db` como nombre del host.
-- Fuera de Docker: utiliza `localhost` como nombre del host.
-
-Es importante utilizar la dirección correspondiente al entorno de ejecución para evitar errores de conexión con PostgreSQL.
+- Para un entorno real utilizá una clave larga, aleatoria y privada.

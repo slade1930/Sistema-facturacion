@@ -31,6 +31,12 @@ def _validar_imagen(valor: str | None) -> str | None:
 class CategoriaBase(BaseModel):
     nombre: str = Field(min_length=1, max_length=100)
     sector: SectorEmpresa | None = None
+    imagen: str | None = Field(default=None, max_length=500)
+
+    @field_validator("imagen")
+    @classmethod
+    def validar_imagen_categoria(cls, v: str | None) -> str | None:
+        return _validar_imagen(v)
 
 
 class CategoriaCreate(CategoriaBase):
@@ -40,11 +46,18 @@ class CategoriaCreate(CategoriaBase):
 class CategoriaUpdate(BaseModel):
     nombre: str | None = Field(default=None, min_length=1, max_length=100)
     sector: SectorEmpresa | None = None
+    imagen: str | None = Field(default=None, max_length=500)
+
+    @field_validator("imagen")
+    @classmethod
+    def validar_imagen_categoria(cls, v: str | None) -> str | None:
+        return _validar_imagen(v)
 
 
 class CategoriaRead(CategoriaBase):
     model_config = ConfigDict(from_attributes=True)
     id: int
+    imagen_public_id: str | None = None
 
 
 # ---------- Producto ----------
@@ -56,7 +69,7 @@ class ProductoBase(BaseModel):
     descripcion_corta: str | None = Field(default=None, max_length=500)
     marca: str | None = Field(default=None, max_length=100)
     presentacion: str | None = Field(default=None, max_length=50)
-    imagen: str | None = Field(default=None, max_length=100)
+    imagen: str | None = Field(default=None, max_length=500)
     precio_caja: Dinero
     precio_media_caja: Dinero | None = None
     permite_media_caja: bool = False
@@ -85,7 +98,7 @@ class ProductoUpdate(BaseModel):
     descripcion_corta: str | None = Field(default=None, max_length=500)
     marca: str | None = Field(default=None, max_length=100)
     presentacion: str | None = Field(default=None, max_length=50)
-    imagen: str | None = Field(default=None, max_length=100)
+    imagen: str | None = Field(default=None, max_length=500)
     precio_caja: Dinero | None = None
     precio_media_caja: Dinero | None = None
     permite_media_caja: bool | None = None
@@ -105,6 +118,7 @@ class ProductoUpdate(BaseModel):
 class ProductoRead(ProductoBase):
     model_config = ConfigDict(from_attributes=True)
     id: int
+    imagen_public_id: str | None = None
     fecha_creacion: datetime
     fecha_actualizacion: datetime
 

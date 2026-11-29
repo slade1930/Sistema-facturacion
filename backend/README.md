@@ -116,9 +116,9 @@ Define `ADMIN_PASSWORD` en tu entorno antes de ejecutarla. La contraseña nunca 
 
 Hoy **no hay rutas `/ml` registradas**: la lista de `/openapi.json` es exactamente esa.
 
-## Logo
+## Imágenes
 
-`POST /api/v1/configuracion/logo` acepta PNG, JPG, JPEG y WEBP de hasta 5 MB. El nombre del usuario se ignora: se guarda un UUID en `backend/media` y la configuración guarda `media/<uuid>.<ext>`. Antes de escribir se valida con Pillow que los bytes sean una imagen real y que el formato coincida con la extensión; si no, da 422 y no queda archivo. Si un logo viejo llegara a estar dañado, el PDF se genera igual sin él y deja un aviso en el log.
+`POST /api/v1/configuracion/logo` y `POST /api/v1/admin/catalogo/productos/{producto_id}/imagen` aceptan PNG, JPG, JPEG y WEBP de hasta 5 MB. El nombre del usuario se ignora: se guarda un UUID en `backend/media` y la configuración o el producto guardan `media/<uuid>.<ext>`. Antes de escribir se valida con Pillow que los bytes sean una imagen real y que el formato coincida con la extensión; si no, da 422 y no queda archivo. Si un logo viejo llegara a estar dañado, el PDF se genera igual sin él y deja un aviso en el log. La ruta de producto es solo para administradores y deja un registro en auditoría.
 
 ## Módulo de ML
 

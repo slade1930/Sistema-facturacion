@@ -1,6 +1,7 @@
 """Facturas propias de la empresa; etapa B."""
 
 import asyncio
+from html import escape
 from typing import Any
 
 from nicegui import ui
@@ -28,10 +29,28 @@ SELLO_FILA = """
 
 ACCION_FILA = """
 <div>
-  <a class="orq-boton orq-boton--texto"
-     href="/portal/factura-detalle?factura_id={{ props.value }}">Ver</a>
+  <a class="orq-boton orq-boton--texto acetato-campos-accion"
+     :href="'/portal/factura-detalle?factura_id=' + props.value">Ver</a>
 </div>
 """
+
+
+def sello_movil(fila: dict[str, Any]) -> str:
+    estado = str(fila.get("estado") or "pendiente")
+    return (
+        '<span class="orq-sello acetato-sello orq-sello--neutro acetato-sello--pendiente">'
+        f"{escape(estado.capitalize())}</span>"
+    )
+
+
+def accion_movil(fila: dict[str, Any]) -> str:
+    identificador = escape(str(fila.get("id") or ""), quote=True)
+    return (
+        '<div class="acetato-campos-accion">'
+        '<a class="orq-boton orq-boton--texto" '
+        f'href="/portal/factura-detalle?factura_id={identificador}">Ver</a>'
+        "</div>"
+    )
 
 
 def consultar(api: Any, limite: int = 50) -> dict[str, Any]:
@@ -44,6 +63,9 @@ async def pagina_facturas_empresa() -> None:
     if not auth.exigir_sesion():
         return
     montar_portal("Mis facturas", ruta_activa="/portal/facturas")
+    # El token se lee acá, con contexto de página. En una tarea de fondo
+    # app.storage.tab no sabe qué navegador atiende y se perdería la sesión.
+    api = auth.cliente_portal()
 
     mensajes = ui.column().classes("w-full")
     resultado = ui.column().classes("w-full")
@@ -77,14 +99,19 @@ async def pagina_facturas_empresa() -> None:
             for factura in facturas
         ]
         with resultado:
-            tablero = tabla_orquidea(COLUMNAS, filas, row_key="id")
+            tablero = tabla_orquidea(
+                COLUMNAS,
+                filas,
+                row_key="id",
+                celdas_movil={"estado": sello_movil, "accion": accion_movil},
+            )
             tablero.add_slot("body-cell-estado", SELLO_FILA)
             tablero.add_slot("body-cell-accion", ACCION_FILA)
 
     async def cargar() -> None:
         mensajes.clear()
         try:
-            datos = await asyncio.to_thread(consultar, auth.cliente_portal())
+            datos = await asyncio.to_thread(consultar, api)
         except ErrorApi as error:
             resultado.clear()
             mostrar_error(mensajes, error)

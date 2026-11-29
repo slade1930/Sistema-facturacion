@@ -14,6 +14,10 @@ RUTAS_ADMIN: dict[tuple[str, str], tuple[str, dict | None]] = {
         "admin",
         {"activo": False},
     ),
+    ("put", "/api/v1/admin/empresas/{empresa_id}/sector"): (
+        "admin",
+        {"sector": "tecnologia"},
+    ),
     ("get", "/api/v1/admin/catalogo/categorias"): ("admin", None),
     ("get", "/api/v1/admin/catalogo/categorias/{categoria_id}"): ("admin", None),
     ("post", "/api/v1/admin/catalogo/categorias"): (

@@ -115,3 +115,9 @@ def numero_a_letras(valor) -> str:
 def monto_a_letras_factura(valor, prefijo: str = "SON") -> str:
     """Formato para factura: 'SON: ...' en mayúsculas, o el prefijo que nos pasen."""
     return f"{prefijo}: {numero_a_letras(valor).upper()}"
+
+
+def total_en_letras(valor, moneda: str = "DÓLARES") -> str:
+    """Formato DGI: 'MIL ... CON 25/100 DÓLARES' sin tocar el contrato anterior."""
+    sufijo = " ".join(str(moneda).strip().upper().split())
+    return f"{numero_a_letras(valor).upper()} {sufijo}".strip()

@@ -5,6 +5,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
+from components.acetato import _url_imagen
 from components.shared import en_oferta, precio_con_descuento
 from pages.admin.catalogo import _filas_productos
 
@@ -19,6 +20,12 @@ def test_en_oferta_solo_con_descuento_positivo():
     assert en_oferta({"descuento_pct": "15.00"})
     assert not en_oferta({"descuento_pct": "0.00"})
     assert not en_oferta({})
+
+
+def test_url_imagen_de_producto_es_local_y_segura():
+    assert _url_imagen("media/sup-arroz-blanco.png") == "/media/sup-arroz-blanco.png"
+    assert _url_imagen("../secreto.png") is None
+    assert _url_imagen("") is None
 
 
 def test_filas_admin_muestran_etiquetas_y_precio_descontado():

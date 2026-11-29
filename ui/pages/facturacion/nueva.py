@@ -15,7 +15,8 @@ from components.forms import (
     seccion_formulario,
 )
 from components.layout import montar_layout
-from components.shared import sello_emitir, sello_estado, ticket_resumen
+from components.acetato import ticket_documento
+from components.shared import sello_emitir, ticket_resumen
 from state.cliente_api import ClienteApi, ErrorApi
 from state.sesion import sesion
 
@@ -331,23 +332,17 @@ async def pagina_nueva() -> None:
     def pintar_emision(factura: dict[str, Any]) -> None:
         resumen.clear()
         with resumen:
-            ui.label("Factura emitida").classes("orq-seccion-titulo")
-            with ui.row().classes("orq-ticket-cabecera w-full"):
-                with ui.column().classes("gap-0"):
-                    ui.label(_valor(factura, "numero_serie")).classes(
-                        "orq-ticket-folio"
-                    )
-                    ui.label(f"Fecha {_valor(factura, 'fecha')}").classes(
-                        "orq-ticket-fecha"
-                    )
-                sello_estado(_valor(factura, "estado") or "emitida")
-            ticket_resumen(
-                {
+            ticket_documento(
+                titulo="Factura emitida",
+                folio=_valor(factura, "numero_serie"),
+                fecha=f"Fecha {_valor(factura, 'fecha')}",
+                estado=_valor(factura, "estado") or "emitida",
+                resumen_totales={
                     "subtotal": _valor(factura, "subtotal") or "0.00",
                     "descuento_total": _valor(factura, "descuento_total") or "0.00",
                     "itbms": _valor(factura, "itbms") or "0.00",
                     "total": _valor(factura, "total") or "0.00",
-                }
+                },
             )
             with ui.row().classes("orq-ticket-acciones w-full"):
                 boton_orquidea(

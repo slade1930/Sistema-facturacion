@@ -41,8 +41,9 @@ Para configurar el entorno local:
 
 1. Localizar el archivo `.env.example` proporcionado por el proyecto.
 2. Crear una copia del archivo con el nombre `.env`.
-3. Configurar los valores necesarios según el entorno de ejecución.
-4. Verificar que las claves y credenciales reales no se compartan ni se suban al repositorio.
+3. Verificar que las variables API_KEY y FACTURA_HMAC_KEY estén definidas, ya que son obligatorias para iniciar el backend.
+4. Configurar los valores necesarios según el entorno de ejecución.
+5. Verificar que las claves y credenciales reales no se compartan ni se suban al repositorio.
 
 **Importante:** No se deben publicar claves secretas, contraseñas ni valores reales de configuración.
 
@@ -53,6 +54,12 @@ Para iniciar el sistema utilizando Docker Compose, ejecutar el siguiente comando
 ```bash
 docker compose up --build
 ```
+
+La primera ejecución puede tardar unos minutos mientras Docker descarga las imágenes e instala las dependencias.
+
+- db: base de datos PostgreSQL.
+- backend: API desarrollada con FastAPI.
+- ui: interfaz de usuario.
 
 Este comando construye las imágenes necesarias e inicia los servicios definidos en el archivo `docker-compose.yml`.
 
@@ -66,12 +73,15 @@ Esperar a que los contenedores terminen de iniciar y comprobar que no aparezcan 
 
 Una vez iniciado el sistema, se puede comprobar su funcionamiento mediante los siguientes endpoints:
 
+- **Interfaz de usuario:** `http://localhost:8080`
 - **Estado del servicio:** `http://localhost:8000/health`
 - **Documentación de la API:** `http://localhost:8000/docs`
 
 El endpoint `/health` permite verificar el estado del servicio y `/docs` permite consultar la documentación interactiva de la API.
 
-Si ambos endpoints responden correctamente, el servicio está disponible para realizar pruebas.
+La dirección http://localhost:8080 permite acceder a la interfaz de usuario.
+
+Si los servicios responden correctamente, el sistema está disponible para realizar su utilización
 
 ## 6. Detener el sistema
 

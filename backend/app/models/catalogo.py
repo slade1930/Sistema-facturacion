@@ -48,9 +48,29 @@ class TipoEmpaque(str, Enum):
 
 
 class SectorEmpresa(str, Enum):
+    """Sectores del portal.
+
+    Los valores adicionales se conservan solo para leer filas históricas de la
+    base compartida. Los formularios y las altas nuevas usan
+    `SECTORES_PRINCIPALES`; nunca se borra un valor ya guardado.
+    """
+
     TECNOLOGIA = "tecnologia"
     TURISMO = "turismo"
     SUPERMERCADO = "supermercado"
+    ALIMENTOS = "alimentos"
+    CONSTRUCCION = "construccion"
+    SALUD = "salud"
+    EDUCACION = "educacion"
+    COMERCIO = "comercio"
+    OTROS = "otros"
+
+
+SECTORES_PRINCIPALES = (
+    SectorEmpresa.TECNOLOGIA,
+    SectorEmpresa.TURISMO,
+    SectorEmpresa.SUPERMERCADO,
+)
 
 
 def _valores(enum_cls):
@@ -67,6 +87,8 @@ class Categoria(Base):
         SAEnum(SectorEmpresa, name="sector_empresa", values_callable=_valores),
         nullable=True,
     )
+    imagen: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    imagen_public_id: Mapped[str | None] = mapped_column(String(255), nullable=True)
 
     productos: Mapped[list["Producto"]] = relationship(
         "Producto", back_populates="categoria"
@@ -96,7 +118,8 @@ class Producto(TimestampMixin, Base):
     descripcion_corta: Mapped[str | None] = mapped_column(String(500), nullable=True)
     marca: Mapped[str | None] = mapped_column(String(100), nullable=True)
     presentacion: Mapped[str | None] = mapped_column(String(50), nullable=True)
-    imagen: Mapped[str | None] = mapped_column(String(100), nullable=True)
+    imagen: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    imagen_public_id: Mapped[str | None] = mapped_column(String(255), nullable=True)
     precio_caja: Mapped[Decimal] = mapped_column(Numeric(14, 2), nullable=False)
     precio_media_caja: Mapped[Decimal | None] = mapped_column(
         Numeric(14, 2), nullable=True

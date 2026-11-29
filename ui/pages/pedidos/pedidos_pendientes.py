@@ -2,10 +2,11 @@ from typing import Any
 
 from nicegui import ui
 
+from components.acetato import ticket_documento
 from components.admin.seguridad import conectar_sesion, exigir_admin
 from components.forms import boton_enlace, boton_orquidea, mostrar_error
 from components.layout import montar_layout
-from components.shared import estado_vacio, sello_estado, total_animado
+from components.shared import estado_vacio
 from state.cliente_api import ClienteApi, ErrorApi
 
 cliente = ClienteApi()
@@ -96,51 +97,30 @@ async def pagina_pedidos_pendientes(limite: int = LIMITE_MAXIMO) -> None:
         for pedido in pedidos_cargados[inicio:fin]:
             pedido_id = _valor(pedido, "id")
             with contenedor:
-                with ui.element("article").classes("orq-ticket w-full"):
-                    with ui.row().classes("orq-ticket-cabecera w-full"):
-                        with ui.column().classes("gap-0"):
-                            ui.label(
-                                f"Pedido #{pedido_id} · "
-                                f"{_valor(pedido, 'estado')}"
-                            ).classes("orq-ticket-folio")
-                            ui.label("Listo para revisar").classes(
-                                "orq-ticket-fecha"
-                            )
-                        sello_estado(_valor(pedido, "estado"))
-
-                    with ui.row().classes("orq-ticket-datos w-full"):
-                        with ui.element("div").classes("orq-dato"):
-                            ui.label("Cliente").classes("orq-dato-etiqueta")
-                            ui.label(_valor(pedido, "cliente_id")).classes(
-                                "orq-dato-valor"
-                            )
-                        with ui.element("div").classes("orq-dato"):
-                            ui.label("Líneas").classes("orq-dato-etiqueta")
-                            ui.label(
-                                str(len(pedido.get("lineas") or []))
-                            ).classes("orq-dato-valor")
-                        notas = _valor(pedido, "notas")
-                        if notas:
-                            with ui.element("div").classes("orq-dato"):
-                                ui.label("Notas").classes("orq-dato-etiqueta")
-                                ui.label(notas).classes("orq-dato-valor")
-
-                    with ui.row().classes("w-full items-end justify-between"):
-                        with ui.row().classes("orq-ticket-acciones"):
-                            boton_enlace(
-                                "Ver detalle",
-                                f"/pedidos/detalle?pedido_id={pedido_id}",
-                                variante="secundario",
-                            )
-                            boton_enlace(
-                                "Facturar",
-                                f"/pedidos/convertir-a-factura?pedido_id={pedido_id}",
-                            )
-                        with ui.column().classes("gap-0"):
-                            total_animado(
-                                _valor(pedido, "total_estimado"),
-                                etiqueta="Total estimado",
-                            )
+                campos = (
+                    ("Cliente", _valor(pedido, "cliente_id")),
+                    ("Líneas", str(len(pedido.get("lineas") or []))),
+                    ("Notas", _valor(pedido, "notas")),
+                )
+                ticket_documento(
+                    folio=f"Pedido #{pedido_id} · {_valor(pedido, 'estado')}",
+                    fecha="Listo para revisar",
+                    estado=_valor(pedido, "estado"),
+                    campos=campos,
+                    total=_valor(pedido, "total_estimado"),
+                    etiqueta_total="Total estimado",
+                )
+                with ui.row().classes("w-full items-end justify-between"):
+                    with ui.row().classes("orq-ticket-acciones"):
+                        boton_enlace(
+                            "Ver detalle",
+                            f"/pedidos/detalle?pedido_id={pedido_id}",
+                            variante="secundario",
+                        )
+                        boton_enlace(
+                            "Facturar",
+                            f"/pedidos/convertir-a-factura?pedido_id={pedido_id}",
+                        )
 
         with botones_pagina:
             if pagina_actual > 1:

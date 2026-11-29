@@ -1,5 +1,6 @@
 """Líneas, idempotencia y respuesta de la compra con factura. Rol empresa; etapa A."""
 
+from datetime import datetime
 from decimal import Decimal
 
 from pydantic import BaseModel, Field
@@ -26,3 +27,4 @@ class CompraResponse(BaseModel):
     total: Decimal
     pdf_url: str
     reutilizada: bool = False
+    creado_en: datetime

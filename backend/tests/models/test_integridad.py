@@ -25,6 +25,8 @@ TABLAS_ESPERADAS = {
     "auditoria",
     "inventario",
     "movimiento_inventario",
+    "ml_revision_anomalia",
+    "ml_jobs",
 }
 
 
@@ -55,7 +57,7 @@ def _columnas_unicas(tabla):
 
 def test_tablas_del_pr1():
     assert TABLAS_ESPERADAS == set(Base.metadata.tables)
-    assert len(Base.metadata.tables) == 15
+    assert len(Base.metadata.tables) == 17  # se suma ml_jobs (aditiva)
 
 
 def test_factura_no_tiene_fk_a_configuracion_negocio():

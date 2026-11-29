@@ -2,6 +2,8 @@
 
 Gente, acá ya no hay un esqueleto sin más: **los datos de ejemplo están listos y probados**, el Módulo 4 tiene catálogo, línea base, red local, evaluación y endpoint del asistente, y los Módulos 1 (anomalías), 2 (pronóstico) y 3 (recomendaciones: reglas y autoencoder) ya están integrados en `desarrollo` con sus cuatro endpoints registrados. Este archivo es la fuente de verdad del equipo.
 
+Las mejoras de `feature/ml-mejoras` (issue #98) suman `GET /ml/opciones`, `POST /ml/asistente/consultar-guiada`, control de reentrenamientos en `ml_jobs`, reglas reales de anomalías y siembra demo idempotente. Las causas raíz, salidas reales de pytest y capturas están en [`docs/evidencia_ml_mejoras.md`](../../../docs/evidencia_ml_mejoras.md).
+
 ## 1. Estado real
 
 Listo:

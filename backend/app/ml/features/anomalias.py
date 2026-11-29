@@ -5,7 +5,7 @@ se pueden probar sin Docker y sin los CSV de ejemplo.
 """
 from dataclasses import dataclass
 from datetime import date
-from decimal import Decimal
+from decimal import Decimal, InvalidOperation
 import re
 import unicodedata
 
@@ -18,6 +18,12 @@ class RasgosFactura:
     total: Decimal
     descuento_max_pct: Decimal   # el descuento más alto entre sus líneas
     anulada: bool
+    # Señales opcionales: las facturas antiguas no las tenían y las reglas
+    # nuevas simplemente no saltan cuando no están disponibles.
+    numero_serie: str = ""
+    serie_repetida: bool = False
+    cantidad_total: Decimal | None = None
+    lineas_count: int | None = None
 
 
 def normalizar_cliente(valor: str) -> str:
@@ -49,6 +55,16 @@ def clientes_coinciden(uno: str, otro: str) -> bool:
     return base_a == base_b
 
 
+def _cantidad(linea) -> Decimal:
+    valor = getattr(linea, "cantidad", None)
+    if valor is None:
+        return Decimal("0")
+    try:
+        return Decimal(str(valor))
+    except (InvalidOperation, ValueError, TypeError):
+        return Decimal("0")
+
+
 def rasgos_de_factura(factura) -> RasgosFactura:
     """Convierte una Factura (con sus líneas) en RasgosFactura."""
     estado = getattr(factura.estado, "value", factura.estado)
@@ -62,6 +78,11 @@ def rasgos_de_factura(factura) -> RasgosFactura:
             default=Decimal("0"),
         ),
         anulada=(estado == "anulada"),
+        numero_serie=str(getattr(factura, "numero_serie", "") or ""),
+        cantidad_total=sum(
+            (_cantidad(linea) for linea in factura.lineas), Decimal("0")
+        ),
+        lineas_count=len(factura.lineas),
     )
 
 

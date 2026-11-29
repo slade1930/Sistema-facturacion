@@ -6,16 +6,20 @@ from urllib.parse import quote, urlencode
 
 import httpx
 from fastapi import Response
+from fastapi.responses import RedirectResponse
 from nicegui import app, ui
 
+from components.acetato_recursos import color_token, inyectar_recursos
 from components.forms import boton_orquidea, campo_orquidea, mostrar_error
 from components.layout import datos_negocio, montar_layout
 from components.shared import estado_cargando, estado_vacio, sello_estado, tabla_orquidea
 from pages.auth import cambiar_clave as _pagina_cambiar_clave
 from pages.auth import login as _pagina_login
+from pages.auth import logout as _pagina_logout
 from pages.auth import registro as _pagina_registro
 from pages.catalogo import carrito as _pagina_carrito
 from pages.catalogo import catalogo as _pagina_catalogo
+from pages.empresa import asistente as _pagina_portal_asistente
 from pages.empresa import carrito as _pagina_portal_carrito
 from pages.empresa import catalogo as _pagina_portal_catalogo
 from pages.empresa import compra_exitosa as _pagina_portal_compra_exitosa
@@ -24,6 +28,8 @@ from pages.empresa import facturas as _pagina_portal_facturas
 from pages.empresa import inicio as _pagina_portal_inicio
 from pages.empresa import mi_cuenta as _pagina_portal_mi_cuenta
 from pages.empresa import pedidos as _pagina_portal_pedidos
+from pages.empresa import pronostico as _pagina_portal_pronostico
+from pages.empresa import recomendaciones as _pagina_portal_recomendaciones
 from pages.facturacion import configuracion as _pagina_configuracion
 from pages.facturacion import detalle as _pagina_detalle
 from pages.facturacion import historial as _pagina_historial
@@ -74,142 +80,17 @@ def servir_logo(nombre: str) -> Response:
 
 
 app.colors(
-    primary="#6C2BD9",
-    secondary="#220A3A",
-    accent="#D4157F",
-    positive="#145C45",
-    negative="#9C1B2E",
-    warning="#7A4A00",
-    info="#6C2BD9",
-    dark="#220A3A",
+    primary=color_token("violeta"),
+    secondary=color_token("ciruela"),
+    accent=color_token("fucsia"),
+    positive=color_token("exito"),
+    negative=color_token("alerta"),
+    warning=color_token("alerta"),
+    info=color_token("violeta"),
+    dark=color_token("ciruela"),
 )
-CSS = Path(__file__).parent / "static" / "orquidea.css"
-VERSION = md5(CSS.read_bytes()).hexdigest()[:8]
-ui.add_head_html(
-    f'<link rel="stylesheet" href="/static/orquidea.css?v={VERSION}">', shared=True
-)
-ui.add_head_html(
-    """
-<script>
-  try {
-    if (!sessionStorage.getItem('orq_entrada')) {
-      document.documentElement.classList.add('orq-entrada');
-      sessionStorage.setItem('orq_entrada', '1');
-    }
-  } catch (error) { /* sin sessionStorage: sin animación de entrada */ }
-</script>
-<script>
-  document.addEventListener('DOMContentLoaded', function () {
-    var numero = '';
-    try { numero = sessionStorage.getItem('orq_carrito_count') || ''; } catch (error) { numero = ''; }
-    document.querySelectorAll('.orq-contador-carrito').forEach(function (elemento) {
-      elemento.textContent = numero === '0' ? '' : numero;
-    });
-  });
-</script>
-<script>
-  document.addEventListener('DOMContentLoaded', function () {
-    function contar(elemento) {
-      if (elemento.dataset.orqContado) return;
-      elemento.dataset.orqContado = '1';
-      const valor = elemento.dataset.valor || elemento.textContent.trim();
-      const partes = valor.match(/^([^0-9-]*)(-?[0-9][0-9.,]*)(.*)$/);
-      if (!partes) return;
-      if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-      const prefijo = partes[1];
-      const textoNumero = partes[2];
-      const sufijo = partes[3];
-      const separador = textoNumero.includes('.') ? '.' : (textoNumero.includes(',') ? ',' : '');
-      const decimales = separador ? textoNumero.split(separador).pop().length : 0;
-      const objetivo = Number(textoNumero.replace(/[.,]/g, function (caracter) {
-        return caracter === separador ? '.' : '';
-      }));
-      if (!Number.isFinite(objetivo)) return;
-      const inicio = performance.now();
-      function paso(ahora) {
-        const progreso = Math.min(1, (ahora - inicio) / 520);
-        const actual = objetivo * (1 - Math.pow(1 - progreso, 3));
-        elemento.textContent = prefijo + actual.toFixed(decimales).replace('.', separador || '.') + sufijo;
-        if (progreso < 1) requestAnimationFrame(paso);
-        else elemento.textContent = valor;
-      }
-      requestAnimationFrame(paso);
-    }
-    document.querySelectorAll('.orq-total').forEach(contar);
-    const observador = new MutationObserver(function (cambios) {
-      cambios.forEach(function (cambio) {
-        cambio.addedNodes.forEach(function (nodo) {
-          if (nodo.nodeType !== 1) return;
-          if (nodo.classList.contains('orq-total')) contar(nodo);
-          nodo.querySelectorAll('.orq-total').forEach(contar);
-        });
-      });
-    });
-    observador.observe(document.body, { childList: true, subtree: true });
-  });
-</script>
-<script>
-  (function () {
-    function cerrarSubmenus() {
-      document.querySelectorAll('.orq-menu-boton[aria-expanded="true"]').forEach(function (boton) {
-        boton.setAttribute('aria-expanded', 'false');
-        var submenu = document.getElementById(boton.getAttribute('aria-controls'));
-        if (submenu) submenu.hidden = true;
-      });
-    }
-    function cerrarCajon() {
-      var boton = document.querySelector('.orq-hamburguesa');
-      var cajon = document.getElementById('orq-cajon');
-      if (boton) boton.setAttribute('aria-expanded', 'false');
-      if (cajon) cajon.hidden = true;
-    }
-    document.addEventListener('click', function (evento) {
-      var boton = evento.target.closest('.orq-menu-boton');
-      if (boton) {
-        var abierto = boton.getAttribute('aria-expanded') === 'true';
-        cerrarSubmenus();
-        if (!abierto) {
-          var submenu = document.getElementById(boton.getAttribute('aria-controls'));
-          boton.setAttribute('aria-expanded', 'true');
-          if (submenu) submenu.hidden = false;
-        }
-        evento.stopPropagation();
-        return;
-      }
-      var hamburguesa = evento.target.closest('.orq-hamburguesa');
-      if (hamburguesa) {
-        var abiertoCajon = hamburguesa.getAttribute('aria-expanded') === 'true';
-        cerrarSubmenus();
-        var cajon = document.getElementById('orq-cajon');
-        hamburguesa.setAttribute('aria-expanded', abiertoCajon ? 'false' : 'true');
-        if (cajon) cajon.hidden = abiertoCajon;
-        evento.stopPropagation();
-        return;
-      }
-      if (evento.target.closest('#orq-cajon a')) cerrarCajon();
-      if (!evento.target.closest('.orq-submenu')) cerrarSubmenus();
-    });
-    document.addEventListener('keydown', function (evento) {
-      if (evento.key === 'Escape') {
-        cerrarSubmenus();
-        cerrarCajon();
-        return;
-      }
-      if (evento.key === 'ArrowDown' && evento.target.matches('.orq-menu-boton')) {
-        var submenu = document.getElementById(evento.target.getAttribute('aria-controls'));
-        if (submenu && submenu.hidden) evento.target.click();
-        if (submenu) {
-          var primerEnlace = submenu.querySelector('a');
-          if (primerEnlace) primerEnlace.focus();
-        }
-        evento.preventDefault();
-      }
-    });
-  })();
-</script>
-""",
-    shared=True,
-)
+inyectar_recursos()
+
 
 cliente = ClienteApi()
 
@@ -266,7 +147,13 @@ def _ticket_ultima(factura: dict) -> None:
             ).classes("orq-boton orq-boton--texto")
 
 
-@ui.page("/")
+@app.get("/", include_in_schema=False)
+def raiz_a_login():
+    """La raíz entra directo al portal; la portada sigue en /inicio."""
+    return RedirectResponse(url="/login", status_code=307)
+
+
+@ui.page("/inicio")
 def inicio() -> None:
     montar_layout()
 
@@ -427,6 +314,11 @@ from pages.admin import auditoria as _pagina_admin_auditoria  # noqa: E402
 from pages.admin import catalogo as _pagina_admin_catalogo  # noqa: E402
 from pages.admin import empresas as _pagina_admin_empresas  # noqa: E402
 from pages.admin import inventario as _pagina_admin_inventario  # noqa: E402
+from pages.admin import ml as _pagina_admin_ml  # noqa: E402
+from pages.admin import ml_anomalias as _pagina_admin_ml_anomalias  # noqa: E402
+from pages.admin import ml_asistente as _pagina_admin_ml_asistente  # noqa: E402
+from pages.admin import ml_pronostico as _pagina_admin_ml_pronostico  # noqa: E402
+from pages.admin import ml_recomendaciones as _pagina_admin_ml_recomendaciones  # noqa: E402
 from pages.admin import panel as _pagina_admin_panel  # noqa: E402
 from pages.admin import pedidos as _pagina_admin_pedidos  # noqa: E402
 from pages.admin import por_facturar as _pagina_admin_por_facturar  # noqa: E402

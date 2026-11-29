@@ -2,10 +2,12 @@ from typing import Any
 
 from nicegui import ui
 
+from components.acetato import ticket_documento
+from components.formato_fecha import fecha_hora
 from components.forms import boton_enlace, mostrar_error
 from components.admin.seguridad import conectar_sesion
 from components.layout import montar_layout
-from components.shared import estado_vacio, sello_estado, total_animado
+from components.shared import estado_vacio
 from pages.pedidos.convertir_a_factura import obtener_pedido
 from state.cliente_api import ClienteApi, ErrorApi
 
@@ -14,6 +16,8 @@ cliente = ClienteApi()
 
 def _valor(datos: dict[str, Any], clave: str) -> str:
     valor = datos.get(clave)
+    if clave in ("fecha_creacion", "fecha_actualizacion"):
+        return fecha_hora(valor)
     return "" if valor is None else str(valor)
 
 
@@ -59,40 +63,23 @@ async def pagina_pedido_exitoso(pedido_id: int | None = None) -> None:
         return
 
     with contenido:
-        with ui.element("section").classes("orq-ticket w-full"):
-            with ui.row().classes("orq-ticket-cabecera w-full"):
-                with ui.column().classes("gap-0"):
-                    ui.label(f"Pedido #{_valor(pedido, 'id')}").classes(
-                        "orq-ticket-folio"
-                    )
-                    ui.label("Creado").classes("orq-ticket-fecha")
-                sello_estado(_valor(pedido, "estado") or "pendiente")
-
-            with ui.column().classes("orq-ticket-datos w-full"):
-                campos = (
-                    ("Cliente", "cliente_id"),
-                    ("Estado", "estado"),
-                    ("Creado", "fecha_creacion"),
-                )
-                for etiqueta, clave in campos:
-                    valor = _valor(pedido, clave)
-                    if not valor:
-                        continue
-                    with ui.element("div").classes("orq-dato"):
-                        ui.label(etiqueta).classes("orq-dato-etiqueta")
-                        ui.label(valor).classes("orq-dato-valor")
-
-                notas = _valor(pedido, "notas")
-                if notas:
-                    with ui.element("div").classes("orq-dato"):
-                        ui.label("Notas").classes("orq-dato-etiqueta")
-                        ui.label(notas).classes("orq-dato-valor")
-
-            with ui.column().classes("orq-ticket-totales"):
-                total_animado(
-                    _valor(pedido, "total_estimado"),
-                    etiqueta="Total estimado",
-                )
+        campos = [
+            (etiqueta, _valor(pedido, clave))
+            for etiqueta, clave in (
+                ("Cliente", "cliente_id"),
+                ("Estado", "estado"),
+                ("Creado", "fecha_creacion"),
+                ("Notas", "notas"),
+            )
+        ]
+        ticket_documento(
+            folio=f"Pedido #{_valor(pedido, 'id')}",
+            fecha="Creado",
+            estado=_valor(pedido, "estado") or "pendiente",
+            campos=tuple(campos),
+            total=_valor(pedido, "total_estimado"),
+            etiqueta_total="Total estimado",
+        )
 
         with ui.row().classes("orq-barra-acciones w-full"):
             boton_enlace(

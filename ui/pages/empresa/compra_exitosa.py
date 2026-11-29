@@ -2,9 +2,11 @@
 
 from nicegui import ui
 
+from components.acetato import ticket_documento
+from components.formato_fecha import fecha_hora
 from components.forms import boton_enlace
 from components.portal import montar_portal
-from components.shared import estado_vacio, total_animado
+from components.shared import estado_vacio
 from state import auth
 
 
@@ -14,6 +16,7 @@ async def pagina_compra_exitosa(
     pedido_id: int | None = None,
     numero_serie: str | None = None,
     total: str | None = None,
+    creado_en: str | None = None,
     reutilizada: str | None = None,
 ) -> None:
     await auth.conectar()
@@ -30,20 +33,20 @@ async def pagina_compra_exitosa(
             boton_enlace("Ver catálogo", "/portal/catalogo")
         return
 
-    with ui.element("section").classes("orq-ticket w-full"):
-        ui.label("Tu compra quedó registrada").classes("orq-ticket-titulo")
-        if str(reutilizada) in ("1", "true", "True"):
-            ui.label(
-                "Esta compra ya se había confirmado; mostramos la misma factura."
-            ).classes("orq-bloque-ayuda")
-        for etiqueta, valor in (
-            ("Factura", numero_serie or "—"),
-            ("Pedido", f"#{pedido_id}" if pedido_id else "—"),
-        ):
-            with ui.element("div").classes("orq-dato"):
-                ui.label(etiqueta).classes("orq-dato-etiqueta")
-                ui.label(str(valor)).classes("orq-dato-valor")
-        total_animado(str(total or "0.00"))
+    campos: list[tuple[str, str]] = [
+        ("Factura", numero_serie or "—"),
+        ("Pedido", f"#{pedido_id}" if pedido_id else "—"),
+        ("Fecha y hora de la compra", fecha_hora(creado_en)),
+    ]
+    if str(reutilizada) in ("1", "true", "True"):
+        campos.append(
+            ("Aviso", "Esta compra ya se había confirmado; mostramos la misma factura.")
+        )
+    ticket_documento(
+        titulo="Tu compra quedó registrada",
+        campos=tuple(campos),
+        total=str(total or "0.00"),
+    )
     with ui.row().classes("orq-barra-acciones w-full"):
         boton_enlace(
             "Ver factura", f"/portal/factura-detalle?factura_id={factura_id}"

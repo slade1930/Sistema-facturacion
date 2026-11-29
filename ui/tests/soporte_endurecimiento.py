@@ -119,6 +119,10 @@ class BackendSimulado:
             return {"items": self.historial(token)}
         if ruta == "/api/v1/pedidos":
             return {"items": self.pedidos_de(token)}
+        if ruta.startswith("/api/v1/empresas/") and ruta.endswith("/recomendaciones"):
+            return self.recomendaciones(token)
+        if ruta == "/api/v1/ml/recomendaciones":
+            return self.recomendaciones(token)
         if ruta == "/api/v1/admin/empresas":
             return self.admin_empresas(token)
         if ruta == "/api/v1/admin/resumen":
@@ -216,6 +220,29 @@ class BackendSimulado:
             return [dict(producto) for producto in PRODUCTOS]
         sector = sesion["empresa"]["sector"]
         return [dict(producto) for producto in PRODUCTOS if producto["sector"] == sector]
+
+    def recomendaciones(self, token: str | None) -> dict[str, Any]:
+        """Sugerencias del arranque en frío, sin inventar datos de terceros."""
+        self.llamadas.append(("GET", "/api/v1/empresas/{id}/recomendaciones"))
+        sesion = self._sesion(token)
+        sector = sesion["empresa"]["sector"]
+        productos = [dict(item) for item in PRODUCTOS if item["sector"] == sector][:3]
+        return {
+            "empresa_id": sesion["empresa"]["id"],
+            "sector": sector,
+            "titulo": "Recomendado para empezar",
+            "es_arranque": True,
+            "recomendaciones": [
+                {
+                    "producto_id": producto["id"],
+                    **producto,
+                    "razon": "Muy pedido en la plataforma",
+                    "origen": "global",
+                    "puntaje": 0.8,
+                }
+                for producto in productos
+            ],
+        }
 
     def carrito(self, token: str | None) -> list[dict[str, Any]]:
         self._sesion(token)
