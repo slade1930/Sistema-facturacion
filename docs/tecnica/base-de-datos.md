@@ -29,18 +29,20 @@ El sistema usa PostgreSQL con las tablas base y las nuevas tablas de seguridad e
 *   `cobrar_por`: `unidad`, `caja`
 *   `tipo_empaque`: `caja`, `media_caja`, `unidad`
 *   `sector_empresa`: `tecnologia`, `turismo`, `supermercado`, `alimentos`, `construccion`, `salud`, `educacion`, `comercio`, `otros`.
+*   `rol_cuenta`: admin, empresa.
+*   `tipo_movimiento_inventario`: entrada, salida, ajuste.
 *   `estado_revision_anomalia`: `pendiente`, `revisada_legitima`, `escalada`
 
 ## Detalle de Campos (Principales)
 *   **configuracion_negocio:** id, empresa_nombre, empresa_ruc, mostrar_ruc, empresa_direccion, empresa_correo, empresa_telefono, logo, color_principal, color_barra_factura, color_tabla, datos_bancarios, notas_predeterminadas, actualizado.
 *   **contador_serie:** id, anio, ultimo_numero.
 *   **contador_orden_compra:** id, anio, ultimo_numero.
-*   **factura:** id, numero_serie, codigo_verificacion, fecha, cliente_nombre, cliente_ruc, mostrar_ruc, cliente_direccion, cliente_telefono, cliente_correo, sucursal, vendedor, orden_compra, condicion_pago, portes, notas, subtotal, descuento_total, base_gravada, base_exenta, itbms, total, estado, en_revision, puntaje_anomalia, motivo_anomalia, fecha_creacion, fecha_anulacion.
+*   **factura:** id, numero_serie, codigo_verificacion, fecha, cliente_nombre, cliente_ruc, mostrar_ruc, cliente_direccion, cliente_telefono, cliente_correo, sucursal, vendedor, orden_compra, condicion_pago, portes, notas, subtotal, descuento_total, base_gravada, base_exenta, itbms, total, estado, en_revision, puntaje_anomalia, motivo_anomalia, cliente_id, fecha_creacion, fecha_anulacion.
 *   **linea_factura:** id, factura_id, orden, descripcion, codigo_barras, categoria, cantidad, precio_unitario, precio_unidad, descuento_pct, gravada, unidades_por_caja, cobrar_por, monto, producto_id.
-*   **categoria:** id, nombre.
-*   **producto:** id, categoria_id, nombre, sku, codigo_barras, descripcion_corta, imagen, precio_caja, precio_media_caja, permite_media_caja, precio_unidad, precio_consumidor, unidades_por_caja, aplica_itbms, estado_activo, fecha_creacion, fecha_actualizacion.
-*   **cliente_b2b:** id, nombre_empresa, ruc, email_contacto, telefono, direccion, fecha_registro, activo.
-*   **pedido_b2b:** id, cliente_id, estado, total_estimado, notas, factura_generada_id, fecha_creacion, fecha_actualizacion.
+*   **categoria:** id, nombre, sector, imagen, imagen_public_id.
+*   **producto:** id, categoria_id, nombre, sku, codigo_barras, descripcion_corta, imagen, imagen_public_id, marca, presentacion, descuento_pct, precio_caja, precio_media_caja, permite_media_caja, precio_unidad, precio_consumidor, unidades_por_caja, aplica_itbms, estado_activo, fecha_creacion, fecha_actualizacion.
+*   **cliente_b2b:** id, nombre_empresa, ruc, email_contacto, telefono, direccion, sucursal, sector, fecha_registro, activo.
+*   **pedido_b2b:** id, cliente_id, estado, total_estimado, notas, factura_generada_id, clave_idempotencia, fecha_creacion, fecha_actualizacion.
 *   **linea_pedido_b2b:** id, pedido_id, producto_id, tipo_empaque, cantidad, subtotal, orden.
 *   **linea_pedido_b2b:** id, pedido_id, producto_id, tipo_empaque, cantidad, subtotal, orden.
 *   **inventario:** producto_id, existencias, stock_minimo, actualizado_en.
