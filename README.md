@@ -101,6 +101,35 @@ La siembra crea empresas y pedidos marcados con RUC `DEMO-FRIO-*` y notas de dem
 
 El administrador puede corregir el sector de una empresa desde `/admin/empresas` o con `PUT /api/v1/admin/empresas/{id}/sector`; esto también permite arreglar las empresas que quedaron en `otros` cuando no tenían rubro cargado.
 
+## Pantallas de ML y cómo leerlas
+
+El portal de empresas agregó `✦ Recomendaciones`, `↗ Pronóstico` y `◇ Asistente` al menú de análisis, junto a `/portal/inicio`. El panel del administrador agregó `ML` con resumen, anomalías, pronóstico, recomendaciones y asistente en `/admin/ml*`.
+
+Todas las pantallas muestran cuatro estados: cargando, con datos, vacío con una acción concreta y no disponible. Cuando el backend responde `evaluado: false`, el texto es «Aún no hay suficientes datos para esta predicción»; si el artefacto no existe, dice «Modelo no entrenado». Nunca se inventan cifras ni se muestra `None` o `NaN`. Debajo de cada resultado aparece un rótulo discreto con la fuente del modelo y la fecha del último entrenamiento. Las sugerencias automáticas también están rotuladas como tales.
+
+- **Anomalías (admin):** es una sugerencia de revisión, no un cambio contable. El puntaje y el motivo vienen del modelo; «Marcar como revisada/legítima» y «Escalar» solo escriben `ml_revision_anomalia` con quién, cuándo y una nota. `Factura.estado` no se toca. La bandeja se pagina y se puede exportar a CSV o PDF.
+- **Pronóstico:** estima periodos futuros a partir del historial real. En el portal solo usa las facturas de la empresa; en el panel admin puede filtrar por producto. Los valores se recortan a cero: nunca aparece un mes negativo. Se cachea tres minutos.
+- **Recomendaciones:** prioriza productos activos con existencias. El portal usa `/api/v1/portal/ml/recomendaciones` y no mezcla datos identificables de otras empresas: los rankings agregados solo se usan cuando al menos tres empresas distintas compraron el producto. Cada tarjeta dice si viene del sector, del historial propio o de la plataforma.
+- **Asistente:** responde intenciones sobre ventas y facturas. En el portal la intención `facturas_en_revision` está bloqueada y `cliente_id` se fuerza al de la sesión, así que los totales coinciden con los de la base para esa empresa. El admin ve el total global.
+
+La privacidad se valida en el backend: una empresa solo recibe sus propios datos y un administrador ve los globales. Las respuestas del portal no exponen puntajes de anomalías ni información de otras empresas.
+
+Capturas reales de ambos roles y el resultado de las pruebas están en [evidencia de las pantallas de ML](docs/evidencia_pantallas_ml.md).
+
+## Reentrenamiento y despliegue
+
+Los artefactos viven en `backend/ml_models/` y están fuera de Git. Si faltan, la interfaz sigue funcionando y muestra «modelo no entrenado». `backend/ml_models/metadatos_entrenamientos.json` guarda fuente, fecha y métricas del último entrenamiento; el rótulo `ⓘ` de cada pantalla lee ese archivo.
+
+Para entrenar desde la base configurada sin meter secretos en el repo:
+
+```bash
+cd backend
+python ../scripts/ejecutar_con_entorno.py -- \
+  python ../scripts/entrenar_ml.py --modelos anomalias,pronostico,recomendaciones,asistente
+```
+
+Sin `--modelos` entrena los cuatro. El script solo llama a las funciones de entrenamiento que ya existen, no reescribe los modelos ni cambia estados contables. En producción, después de desplegar, corré `alembic upgrade head` y el script anterior antes de abrir el panel. El administrador también puede iniciar un reentrenamiento desde `/admin/ml`: se pide confirmación, el trabajo va en segundo plano y el progreso se consulta en `/api/v1/admin/ml/reentrenar/{job_id}`.
+
 ## Base de datos de pruebas
 
 El repositorio incluye `backend/tests/fixtures/usuarios_prueba.sql` con una cuenta de administrador y una de empresa, listas para probar altas de categorías, productos y compras. Trae solo los hashes: las contraseñas no se versionan y se comparten por el equipo.
@@ -151,6 +180,17 @@ python -m pytest tests -q
 
 El test de conexión se omite si no definís `DATABASE_URL`. Guía completa en [pruebas](docs/despliegue/prueba.md).
 
+Las pruebas que tocan la base están aisladas: nunca apuntan a la base de trabajo. Primero creá la base dedicada y después pasá `TEST_DATABASE_URL`:
+
+```bash
+./scripts/preparar_db_pruebas.sh
+export TEST_DATABASE_URL='postgresql+psycopg://factura:factura@localhost:55432/factura_test'
+cd backend && python -m pytest -q
+cd ../ui && python -m pytest tests -q
+```
+
+El guardián de `backend/tests/conftest.py` bloquea la ejecución si `TEST_DATABASE_URL` falta o apunta a la base principal. Las pantallas nuevas también tienen pruebas de roles, estados vacíos, auditoría de anomalías, reentrenamiento sin cambios contables y totales del asistente.
+
 ## Cómo trabajar
 
 Cada equipo trabaja en su rama y trae lo nuevo con `git merge desarrollo`. Prohibido subir directo a `main` o a `desarrollo` sin Pull Request con revisión de un líder de otro equipo. Las versiones de `backend/requirements.txt` las cambian solo los líderes. El `router.py` lo edita solo Moisés (Equipo 4).
@@ -158,7 +198,7 @@ Cada equipo trabaja en su rama y trae lo nuevo con `git merge desarrollo`. Prohi
 ## Tecnologías
 
 - Backend: Python, FastAPI, SQLAlchemy, Alembic.
-- Interfaz: NiceGUI en `ui/` (13 rutas, cliente `httpx` server-side y 71 pruebas de UI). Swagger UI de FastAPI sigue disponible en `/docs`.
+- Interfaz: NiceGUI en `ui/` (42 rutas, cliente `httpx` server-side y 171 pruebas de UI). Swagger UI de FastAPI sigue disponible en `/docs`.
 - Base de datos: PostgreSQL en Neon (una sola base compartida).
 - Imágenes de catálogo: Cloudinary.
 - Infraestructura: Docker, Docker Compose.
@@ -176,5 +216,6 @@ Cada equipo trabaja en su rama y trae lo nuevo con `git merge desarrollo`. Prohi
 - [Variables de entorno](docs/despliegue/variables-de-entorno.md)
 - [Guía para ejecutar las pruebas](docs/despliegue/prueba.md)
 - [Evidencia de arranque en frío contra Neon](docs/evidencia_arranque_frio.md)
+- [Evidencia de las pantallas de ML](docs/evidencia_pantallas_ml.md)
 - [Errores comunes](docs/despliegue/errores-comunes.md)
 - [Manual de usuario](docs/manual/manual-de-usuario.md)
