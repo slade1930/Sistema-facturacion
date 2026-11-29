@@ -26,6 +26,24 @@ body.body--dark {
   --db-surface: var(--db-neutral-900);
 }
 
+/* El contenido ACETATO estaba acotado a 1180 px y con espacio para una barra
+   flotante. El shell nuevo usa todo el ancho y la barra va en el flujo. */
+body:has(.db-shell) .nicegui-content {
+  width: 100%;
+  max-width: none !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  gap: 0 !important;
+}
+
+/* ACETATO define ese relleno dentro de @layer base con !important: hace falta
+   entrar en la misma capa para que gane la mayor especificidad del selector. */
+@layer base {
+  body:has(.db-shell) .q-page-container {
+    padding-top: 0 !important;
+  }
+}
+
 .db-shell {
   font-family: Inter, system-ui, -apple-system, "Segoe UI", sans-serif;
   font-size: 14px;
@@ -97,7 +115,7 @@ body.body--dark .db-shell {
 }
 
 .db-sidebar__icono {
-  font-family: "Material Symbols Outlined", "Material Icons", sans-serif;
+  font-family: "Material Icons", sans-serif;
   font-size: 22px;
   line-height: 1;
   font-weight: normal;
@@ -220,9 +238,9 @@ body.body--dark .db-topbar__buscador input {
 
 .db-contenido {
   width: 100%;
-  max-width: 1440px;
-  margin: 0 auto;
-  padding: 24px;
+  max-width: none;
+  margin: 0;
+  padding: 24px 32px;
   display: flex;
   flex-direction: column;
   gap: 20px;
@@ -434,7 +452,7 @@ body.body--dark .db-badge--info { color: #93C5FD; }
 }
 
 .db-estado-vacio__icono {
-  font-family: "Material Symbols Outlined", "Material Icons", sans-serif;
+  font-family: "Material Icons", sans-serif;
   font-size: 36px;
   color: var(--db-primary);
 }
@@ -647,6 +665,306 @@ body.body--dark .db-perfil {
 
 /* Las pantallas de ML heredan tarjetas y tipografía sin perder sus rutas. */
 .db-ml .db-card { margin-bottom: 16px; }
+
+/* Las pantallas administrativas siguen usando sus componentes ACETATO; dentro
+   del shell comparten los tokens, la densidad y el contraste del dashboard. */
+.db-shell .orq-seccion,
+.db-shell .acetato-seccion {
+  min-width: 0;
+  margin-bottom: 16px;
+  padding: 18px;
+  border: 1px solid var(--db-neutral-200);
+  border-radius: var(--db-radius-lg);
+  background: var(--db-surface);
+  box-shadow: var(--db-shadow-card);
+}
+
+body.body--dark .db-shell .orq-seccion,
+body.body--dark .db-shell .acetato-seccion {
+  border-color: var(--db-neutral-800);
+  background: var(--db-neutral-900);
+}
+
+.db-shell :where(.acetato-titulo, .acetato-titulo-seccion, .orq-tabla-titulo, .orq-seccion-titulo) {
+  color: var(--db-neutral-900) !important;
+  font-family: Inter, system-ui, -apple-system, "Segoe UI", sans-serif !important;
+  font-size: 15px !important;
+  font-weight: 700 !important;
+  letter-spacing: -0.01em !important;
+}
+
+body.body--dark .db-shell :where(.acetato-titulo, .acetato-titulo-seccion, .orq-tabla-titulo, .orq-seccion-titulo) {
+  color: var(--db-neutral-100) !important;
+}
+
+.db-shell :where(.orq-seccion-ayuda, .orq-ayuda, .orq-resumen, .orq-dato-etiqueta) {
+  color: var(--db-neutral-500) !important;
+  font-family: Inter, system-ui, -apple-system, "Segoe UI", sans-serif !important;
+  font-size: 12px !important;
+}
+
+.db-shell .orq-dato-valor {
+  color: var(--db-neutral-900) !important;
+  font-family: Inter, system-ui, -apple-system, "Segoe UI", sans-serif !important;
+  font-weight: 600 !important;
+}
+
+body.body--dark .db-shell .orq-dato-valor {
+  color: var(--db-neutral-100) !important;
+}
+
+.db-shell .orq-filtros {
+  min-width: 0;
+  margin: 0 0 16px;
+  padding: 14px 16px;
+  border: 1px solid var(--db-neutral-200);
+  border-left: 3px solid var(--db-primary);
+  border-radius: var(--db-radius-md);
+  background: var(--db-primary-soft);
+}
+
+body.body--dark .db-shell .orq-filtros {
+  border-color: var(--db-neutral-800);
+  border-left-color: var(--db-primary);
+  background: var(--db-neutral-900);
+}
+
+.db-shell .orq-boton {
+  min-height: 38px !important;
+  padding: 0 14px !important;
+  border: 1px solid var(--db-neutral-200) !important;
+  border-radius: 10px !important;
+  background: var(--db-surface) !important;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, .05) !important;
+  color: var(--db-neutral-700) !important;
+  font-family: Inter, system-ui, -apple-system, "Segoe UI", sans-serif !important;
+  font-size: 13px !important;
+  font-weight: 600 !important;
+  text-transform: none !important;
+}
+
+.db-shell .orq-boton--primario {
+  border-color: var(--db-primary) !important;
+  background: var(--db-primary) !important;
+  color: #FFFFFF !important;
+}
+
+.db-shell .orq-boton--secundario {
+  border-color: var(--db-primary-border) !important;
+  background: var(--db-primary-soft) !important;
+  color: var(--db-primary-strong) !important;
+}
+
+.db-shell .orq-boton--texto {
+  border-color: transparent !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  color: var(--db-primary) !important;
+}
+
+.db-shell .orq-boton--peligro {
+  border-color: var(--db-error) !important;
+  background: var(--db-error) !important;
+  color: #FFFFFF !important;
+}
+
+body.body--dark .db-shell .orq-boton {
+  border-color: var(--db-neutral-700) !important;
+  background: var(--db-neutral-800) !important;
+  color: var(--db-neutral-100) !important;
+}
+
+body.body--dark .db-shell .orq-boton--texto {
+  border-color: transparent !important;
+  background: transparent !important;
+}
+
+.db-shell .orq-campo .q-field__control {
+  min-height: 42px;
+  border: 1px solid var(--db-neutral-200) !important;
+  border-radius: 10px !important;
+  background: var(--db-surface) !important;
+}
+
+.db-shell .orq-campo .q-field__native,
+.db-shell .orq-campo .q-field__input,
+.db-shell .orq-campo .q-field__label {
+  color: var(--db-neutral-700) !important;
+  font-family: Inter, system-ui, -apple-system, "Segoe UI", sans-serif !important;
+  font-size: 13px !important;
+}
+
+.db-shell .orq-campo.q-field--stack-label .q-field__label {
+  color: var(--db-neutral-500) !important;
+  font-size: 11px !important;
+}
+
+.db-shell .orq-campo.q-field--focused .q-field__control,
+.db-shell .orq-campo:focus-within .q-field__control {
+  border: 2px solid var(--db-primary) !important;
+}
+
+body.body--dark .db-shell .orq-campo .q-field__control {
+  border-color: var(--db-neutral-700) !important;
+  background: var(--db-neutral-800) !important;
+}
+
+body.body--dark .db-shell .orq-campo .q-field__native,
+body.body--dark .db-shell .orq-campo .q-field__input,
+body.body--dark .db-shell .orq-campo .q-field__label {
+  color: var(--db-neutral-100) !important;
+}
+
+.db-shell .orq-tabla {
+  border: 1px solid var(--db-neutral-200);
+  border-radius: var(--db-radius-lg) !important;
+  background: var(--db-surface) !important;
+  box-shadow: var(--db-shadow-card);
+}
+
+.db-shell .orq-tabla thead tr th {
+  color: var(--db-neutral-500) !important;
+  font-family: Inter, system-ui, -apple-system, "Segoe UI", sans-serif !important;
+  font-size: 11px !important;
+  letter-spacing: .04em !important;
+  text-transform: uppercase !important;
+}
+
+.db-shell .orq-tabla tbody tr,
+.db-shell .orq-tabla tbody tr:nth-child(even) {
+  background: var(--db-surface) !important;
+}
+
+.db-shell .orq-tabla tbody tr:hover {
+  background: var(--db-primary-soft) !important;
+}
+
+.db-shell .orq-tabla tbody td {
+  border-bottom: 1px solid var(--db-neutral-100) !important;
+  color: var(--db-neutral-700) !important;
+  font-family: Inter, system-ui, -apple-system, "Segoe UI", sans-serif !important;
+  font-size: 13px !important;
+}
+
+body.body--dark .db-shell .orq-tabla {
+  border-color: var(--db-neutral-800);
+}
+
+body.body--dark .db-shell .orq-tabla thead tr th {
+  background: var(--db-neutral-800) !important;
+  color: var(--db-neutral-300) !important;
+}
+
+body.body--dark .db-shell .orq-tabla tbody tr,
+body.body--dark .db-shell .orq-tabla tbody tr:nth-child(even) {
+  background: var(--db-neutral-900) !important;
+}
+
+body.body--dark .db-shell .orq-tabla tbody tr:hover {
+  background: var(--db-neutral-800) !important;
+}
+
+body.body--dark .db-shell .orq-tabla tbody td {
+  border-bottom-color: var(--db-neutral-800) !important;
+  color: var(--db-neutral-200) !important;
+}
+
+.db-shell .orq-admin-bloque {
+  margin-top: 16px;
+  padding-top: 16px;
+  border-color: var(--db-neutral-200);
+}
+
+.db-shell .orq-linea {
+  border-bottom-color: var(--db-neutral-100);
+}
+
+.db-shell .orq-error {
+  color: var(--db-error) !important;
+  font-family: Inter, system-ui, -apple-system, "Segoe UI", sans-serif !important;
+}
+
+.db-shell .orq-admin-alerta {
+  border-left-color: var(--db-warning);
+  border-radius: var(--db-radius-md);
+  background: var(--db-neutral-50);
+}
+
+body.body--dark .db-shell .orq-admin-bloque { border-color: var(--db-neutral-800); }
+body.body--dark .db-shell .orq-linea { border-bottom-color: var(--db-neutral-800); }
+body.body--dark .db-shell .orq-admin-alerta { background: var(--db-neutral-800); }
+
+/* ACETATO marca botones y campos con !important dentro de la capa
+   `componentes`, que se declara después de `theme`. En la cascada de capas,
+   los !important de una capa anterior ganan: estos ajustes mantienen la
+   estética del dashboard sin modificar los componentes originales. */
+@layer theme {
+  .db-shell .orq-boton {
+    min-height: 38px !important;
+    padding: 0 14px !important;
+    border: 1px solid var(--db-neutral-200) !important;
+    border-radius: 10px !important;
+    background: var(--db-surface) !important;
+    box-shadow: 0 1px 2px rgba(15, 23, 42, .05) !important;
+    color: var(--db-neutral-700) !important;
+    font-family: Inter, system-ui, -apple-system, "Segoe UI", sans-serif !important;
+    font-size: 13px !important;
+    font-weight: 600 !important;
+    text-transform: none !important;
+  }
+
+  .db-shell .orq-boton--primario {
+    border-color: var(--db-primary) !important;
+    background: var(--db-primary) !important;
+    color: #FFFFFF !important;
+  }
+
+  .db-shell .orq-boton--secundario {
+    border-color: var(--db-primary-border) !important;
+    background: var(--db-primary-soft) !important;
+    color: var(--db-primary-strong) !important;
+  }
+
+  .db-shell .orq-boton--texto {
+    border-color: transparent !important;
+    background: transparent !important;
+    box-shadow: none !important;
+    color: var(--db-primary) !important;
+  }
+
+  .db-shell .orq-boton--peligro {
+    border-color: var(--db-error) !important;
+    background: var(--db-error) !important;
+    color: #FFFFFF !important;
+  }
+
+  body.body--dark .db-shell .orq-boton {
+    border-color: var(--db-neutral-700) !important;
+    background: var(--db-neutral-800) !important;
+    color: var(--db-neutral-100) !important;
+  }
+
+  body.body--dark .db-shell .orq-boton--texto {
+    border-color: transparent !important;
+    background: transparent !important;
+  }
+
+  .db-shell .orq-campo .q-field__control {
+    background: var(--db-surface) !important;
+  }
+
+  body.body--dark .db-shell .orq-campo .q-field__control {
+    background: var(--db-neutral-800) !important;
+  }
+
+  .db-shell .orq-tabla thead tr th {
+    background: var(--db-neutral-50) !important;
+  }
+
+  body.body--dark .db-shell .orq-tabla thead tr th {
+    background: var(--db-neutral-800) !important;
+  }
+}
 
 @media (max-width: 1024px) {
   .db-shell { grid-template-columns: 76px minmax(0, 1fr); }
