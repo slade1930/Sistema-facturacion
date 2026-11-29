@@ -27,13 +27,24 @@ Archivos ubicados en `endpoints/facturacion/`:
     *   `POST /pedidos/{pedido_id}/facturar`: Convierte un pedido B2B en factura.
 *   **`verificar.py`**: `GET /verificar/{numero_serie}/{codigo}` (Endpoint público) que valida el código HMAC de la factura.
 
-## 3. Módulo de Machine Learning (`/ml`)
-*(Actualizado: Nov 2026)*
-Los endpoints de ML **ya tienen lógica real** conectada al router principal:
-*   **`anomalias.py`**: Consulta y resultados de anomalías en facturas.
-*   **`asistente.py`**: Asistente virtual para consultas.
-*   **`pronostico.py`**: Predicciones de ventas.
-*   **`recomendaciones.py`**: Recomendaciones de productos.
+## 3. Módulo de Machine Learning (`/ml` y `/admin/ml`)
+*(Actualizado: Nov 2026 - Ya tiene lógica real y persistencia)*
+
+**Endpoints de ML (Admin y Portal):**
+*   **`anomalias.py`**: 
+    * `POST /ml/anomalias/evaluar/{factura_id}`: Evalúa una factura con Isolation Forest y guarda el puntaje de anomalía.
+*   **`asistente.py`**: `POST /ml/asistente/consultar` (Consulta en lenguaje natural para admin).
+*   **`pronostico.py`**: `GET /ml/pronostico` (Predicción de ventas por mes o producto).
+*   **`recomendaciones.py`**: `GET /ml/recomendaciones` (Sugiere productos basados en el carrito actual).
+
+**Endpoints para la Interfaz de ML (`ui.py`):**
+*   `GET /ml/estado`: Estado de los modelos entrenados.
+*   `GET /ml/opciones`: Opciones para selectores (filtrado por rol).
+*   `POST /ml/asistente/consultar-guiada`: Consulta con parámetros controlados.
+*   `GET /portal/ml/pronostico`, `POST /portal/ml/asistente/consultar`, `GET /portal/ml/recomendaciones`: Versiones específicas para el Portal de Empresas.
+*   `GET /admin/ml/anomalias` y `POST /admin/ml/anomalias/{factura_id}/revision`: Bandeja de revisión para el administrador.
+*   `GET /admin/ml/anomalias/exportar`: Exporta las anomalías a CSV o PDF.
+*   `POST /admin/ml/reentrenar` y `GET /admin/ml/reentrenar/{job_id}`: Inicia y consulta el reentrenamiento de modelos en segundo plano.
 
 ## 4. Módulo de Autenticación (`/auth`)
 *   **`login.py`**: Inicio de sesión (devuelve token).
