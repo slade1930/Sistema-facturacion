@@ -2,15 +2,11 @@ from typing import Any
 
 from nicegui import ui
 
+from components.acetato import ticket_documento
 from components.admin.seguridad import conectar_sesion, exigir_admin
 from components.forms import boton_enlace, boton_orquidea, mostrar_error, notificar
 from components.layout import montar_layout
-from components.shared import (
-    estado_vacio,
-    sello_estado,
-    tabla_orquidea,
-    total_animado,
-)
+from components.shared import estado_vacio
 from pages.pedidos.detalle_pedido import resumen_lineas
 from state.cliente_api import ClienteApi, ErrorApi
 from state.sesion import sesion
@@ -60,39 +56,27 @@ async def pagina_convertir(pedido_id: int | None = None) -> None:
 
     def pintar_factura(factura: dict[str, Any]) -> None:
         with resultado:
-            with ui.element("section").classes("orq-ticket w-full"):
-                with ui.row().classes("orq-ticket-cabecera w-full"):
-                    with ui.column().classes("gap-0"):
-                        ui.label(_valor(factura, "numero_serie")).classes(
-                            "orq-ticket-folio"
-                        )
-                        ui.label("Factura emitida.").classes("orq-ticket-fecha")
-                    sello_estado(_valor(factura, "estado") or "emitida")
-
-                with ui.column().classes("orq-ticket-datos w-full"):
-                    campos = (
+            ticket_documento(
+                folio=_valor(factura, "numero_serie"),
+                fecha="Factura emitida.",
+                estado=_valor(factura, "estado") or "emitida",
+                campos=tuple(
+                    (etiqueta, _valor(factura, clave))
+                    for etiqueta, clave in (
                         ("Pedido", "pedido_id"),
                         ("Cliente", "cliente_nombre"),
                         ("Número de serie", "numero_serie"),
                         ("Estado", "estado"),
                     )
-                    for etiqueta, clave in campos:
-                        valor = _valor(factura, clave)
-                        if not valor:
-                            continue
-                        with ui.element("div").classes("orq-dato"):
-                            ui.label(etiqueta).classes("orq-dato-etiqueta")
-                            ui.label(valor).classes("orq-dato-valor")
-
-                with ui.column().classes("orq-ticket-totales"):
-                    total_animado(_valor(factura, "total"))
-
-                with ui.row().classes("orq-ticket-acciones w-full"):
-                    boton_enlace(
-                        "Ver factura",
-                        f"/facturacion/detalle?factura_id={_valor(factura, 'id')}",
-                        variante="secundario",
-                    )
+                ),
+                total=_valor(factura, "total"),
+            )
+            with ui.row().classes("orq-ticket-acciones w-full"):
+                boton_enlace(
+                    "Ver factura",
+                    f"/facturacion/detalle?factura_id={_valor(factura, 'id')}",
+                    variante="secundario",
+                )
 
         notificar(f"Factura emitida: {_valor(factura, 'numero_serie')}.")
 
@@ -158,49 +142,28 @@ async def pagina_convertir(pedido_id: int | None = None) -> None:
         ]
 
         with contenido:
-            with ui.element("section").classes("orq-ticket w-full"):
-                with ui.row().classes("orq-ticket-cabecera w-full"):
-                    with ui.column().classes("gap-0"):
-                        ui.label(
-                            f"Pedido #{_valor(pedido, 'id')} · "
-                            f"{_valor(pedido, 'estado')}"
-                        ).classes("orq-ticket-folio")
-                        ui.label("Resumen del pedido").classes("orq-ticket-fecha")
-                    sello_estado(_valor(pedido, "estado"))
-
-                with ui.column().classes("orq-ticket-datos w-full"):
-                    campos = (
+            ticket_documento(
+                folio=(
+                    f"Pedido #{_valor(pedido, 'id')} · "
+                    f"{_valor(pedido, 'estado')}"
+                ),
+                fecha="Resumen del pedido",
+                estado=_valor(pedido, "estado"),
+                campos=tuple(
+                    (etiqueta, _valor(pedido, clave))
+                    for etiqueta, clave in (
                         ("Cliente", "cliente_id"),
                         ("Estado", "estado"),
                         ("Creado", "fecha_creacion"),
+                        ("Notas", "notas"),
                     )
-                    for etiqueta, clave in campos:
-                        valor = _valor(pedido, clave)
-                        if not valor:
-                            continue
-                        with ui.element("div").classes("orq-dato"):
-                            ui.label(etiqueta).classes("orq-dato-etiqueta")
-                            ui.label(valor).classes("orq-dato-valor")
-
-                    notas = _valor(pedido, "notas")
-                    if notas:
-                        with ui.element("div").classes("orq-dato"):
-                            ui.label("Notas").classes("orq-dato-etiqueta")
-                            ui.label(notas).classes("orq-dato-valor")
-
-                with ui.column().classes("orq-ticket-totales"):
-                    total_animado(
-                        _valor(pedido, "total_estimado"),
-                        etiqueta="Total estimado",
-                    )
-
-            if filas:
-                tabla_orquidea(
-                    list(COLUMNAS_LINEAS),
-                    filas,
-                    row_key="orden",
-                    titulo="Líneas del pedido",
-                )
+                ),
+                total=_valor(pedido, "total_estimado"),
+                etiqueta_total="Total estimado",
+                filas_lineas=filas,
+                columnas_lineas=list(COLUMNAS_LINEAS),
+                titulo_lineas="Líneas del pedido",
+            )
 
             with ui.row().classes("orq-barra-acciones w-full"):
                 boton_orquidea("Facturar pedido", convertir)

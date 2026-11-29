@@ -35,7 +35,7 @@ COLUMNAS = (
         "label": "Creado",
         "field": "fecha_creacion",
         "align": "left",
-        "fecha": True,
+        "hora": True,
     },
     {
         "name": "factura",
@@ -183,7 +183,7 @@ async def pagina_pedidos_admin() -> None:
             return
         with detalle_zone:
             with ui.element("section").classes("orq-admin-bloque w-full"):
-                ui.label(f"Pedido #{texto(pedido.get('id'))}").classes("orq-titulo")
+                ui.label(f"Pedido #{texto(pedido.get('id'))}").classes("acetato-titulo-seccion")
                 ui.label(
                     f"Empresa: {texto(pedido.get('nombre_empresa'))} · "
                     f"Estado: {_estado(pedido.get('estado'))}"

@@ -23,6 +23,8 @@ from .facturacion import (
     LineaFactura,
 )
 from .inventario import Inventario, MovimientoInventario, TipoMovimiento
+from .ml_job import ESTADOS_JOB, TrabajoML
+from .ml_revision import EstadoRevisionAnomalia, RevisionAnomalia
 from .seguridad import Auditoria, Cuenta, RolCuenta, Sesion
 
 __all__ = [
@@ -49,4 +51,8 @@ __all__ = [
     "Inventario",
     "MovimientoInventario",
     "TipoMovimiento",
+    "RevisionAnomalia",
+    "EstadoRevisionAnomalia",
+    "TrabajoML",
+    "ESTADOS_JOB",
 ]

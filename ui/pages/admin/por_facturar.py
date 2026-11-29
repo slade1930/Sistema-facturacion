@@ -34,7 +34,7 @@ COLUMNAS = (
         "label": "Creado",
         "field": "fecha_creacion",
         "align": "left",
-        "fecha": True,
+        "hora": True,
     },
     {"name": "notas", "label": "Notas", "field": "notas", "align": "left"},
 )

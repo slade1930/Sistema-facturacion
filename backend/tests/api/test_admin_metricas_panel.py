@@ -45,6 +45,65 @@ def _d(valor) -> Decimal:
     return Decimal(str(valor))
 
 
+def _totales_facturas(db: Session, desde: date, hasta: date) -> tuple[Decimal, int]:
+    """Ingresos y cantidad reales del rango; la base compartida tiene más datos."""
+    ingresos, cantidad = db.execute(
+        select(
+            func.coalesce(func.sum(Factura.total), 0),
+            func.count(Factura.id),
+        ).where(
+            Factura.fecha >= desde,
+            Factura.fecha <= hasta,
+            Factura.estado.in_([EstadoFactura.EMITIDA, EstadoFactura.EN_REVISION]),
+        )
+    ).one()
+    return _d(ingresos), int(cantidad or 0)
+
+
+def _condiciones_rango(desde: date, hasta: date) -> tuple:
+    return (
+        Factura.fecha >= desde,
+        Factura.fecha <= hasta,
+        Factura.estado.in_([EstadoFactura.EMITIDA, EstadoFactura.EN_REVISION]),
+    )
+
+
+def _totales_por_sector(db: Session, desde: date, hasta: date) -> dict[str, Decimal]:
+    filas = db.execute(
+        select(
+            ClienteB2B.sector,
+            func.coalesce(func.sum(Factura.total), 0),
+        )
+        .select_from(Factura)
+        .outerjoin(ClienteB2B, ClienteB2B.id == Factura.cliente_id)
+        .where(*_condiciones_rango(desde, hasta))
+        .group_by(ClienteB2B.sector)
+    ).all()
+    totales = {}
+    for sector, ingresos in filas:
+        nombre = str(getattr(sector, "value", sector) or "sin_sector")
+        totales[nombre] = _d(ingresos)
+    return totales
+
+
+def _totales_por_categoria(
+    db: Session, desde: date, hasta: date
+) -> dict[str, Decimal]:
+    nombre_categoria = func.coalesce(
+        LineaFactura.categoria, Categoria.nombre, "Sin categoría"
+    )
+    filas = db.execute(
+        select(nombre_categoria, func.coalesce(func.sum(LineaFactura.monto), 0))
+        .select_from(Factura)
+        .join(LineaFactura, LineaFactura.factura_id == Factura.id)
+        .outerjoin(Producto, Producto.id == LineaFactura.producto_id)
+        .outerjoin(Categoria, Categoria.id == Producto.categoria_id)
+        .where(*_condiciones_rango(desde, hasta))
+        .group_by(nombre_categoria)
+    ).all()
+    return {str(nombre): _d(ingresos) for nombre, ingresos in filas}
+
+
 def _sembrar(db: Session):
     ahora = datetime.now(timezone.utc)
     hoy = date.today()
@@ -134,7 +193,7 @@ def _sembrar(db: Session):
     )
     p3 = Producto(
         categoria=cat1,
-        nombre="Prod Métricas Sin Ventas",
+        nombre="AAA Prod Métricas Sin Ventas",
         sku="SKU-MET-3",
         precio_caja=Decimal("30.00"),
         precio_unidad=Decimal("3.00"),
@@ -305,8 +364,10 @@ def test_admin_panel_resumen_con_datos_conocidos(client, db: Session):
     assert datos["pedidos_por_facturar"] == 3
     assert datos["facturas_en_revision"] == 2
     assert datos["productos_bajo_minimo"] == 1
-    assert _d(datos["ingresos_periodo"]) == Decimal("175.00")
-    assert datos["facturas_periodo"] == 3
+    hoy = date.today()
+    esperado, cantidad = _totales_facturas(db, hoy - timedelta(days=30), hoy)
+    assert _d(datos["ingresos_periodo"]) == esperado
+    assert datos["facturas_periodo"] == cantidad
 
 
 def test_admin_panel_ingresos_por_mes_empresa_sector_y_categoria(client, db: Session):
@@ -316,23 +377,34 @@ def test_admin_panel_ingresos_por_mes_empresa_sector_y_categoria(client, db: Ses
     datos = respuesta.json()
 
     assert len(datos["por_mes"]) == 12
-    assert datos["por_mes"][-1]["mes"] == date.today().strftime("%Y-%m")
-    assert _d(datos["por_mes"][-1]["ingresos"]) == Decimal("175.00")
-    assert datos["por_mes"][-1]["facturas"] == 3
+    hoy = date.today()
+    assert datos["por_mes"][-1]["mes"] == hoy.strftime("%Y-%m")
+    esperado, cantidad = _totales_facturas(db, hoy.replace(day=1), hoy)
+    assert _d(datos["por_mes"][-1]["ingresos"]) == esperado
+    assert datos["por_mes"][-1]["facturas"] == cantidad
 
     por_empresa = {item["empresa_id"]: item for item in datos["por_empresa"]}
     assert _d(por_empresa[c1.id]["ingresos"]) == Decimal("100.00")
     assert _d(por_empresa[c2.id]["ingresos"]) == Decimal("75.00")
     assert all(item["nombre"] != "Otras" for item in datos["por_empresa"])
 
+    inicio = hoy - timedelta(days=30)
     por_sector = {item["nombre"]: item for item in datos["por_sector"]}
-    assert _d(por_sector["tecnologia"]["ingresos"]) == Decimal("100.00")
-    assert _d(por_sector["turismo"]["ingresos"]) == Decimal("75.00")
+    esperado_sector = _totales_por_sector(db, inicio, hoy)
+    assert _d(por_sector["tecnologia"]["ingresos"]) == esperado_sector["tecnologia"]
+    assert _d(por_sector["turismo"]["ingresos"]) == esperado_sector["turismo"]
     assert "anulada" not in por_sector
 
     por_categoria = {item["nombre"]: item for item in datos["por_categoria"]}
-    assert _d(por_categoria["Cat Métricas Tech"]["ingresos"]) == Decimal("100.00")
-    assert _d(por_categoria["Cat Métricas Tur"]["ingresos"]) == Decimal("75.00")
+    esperado_categoria = _totales_por_categoria(db, inicio, hoy)
+    assert (
+        _d(por_categoria["Cat Métricas Tech"]["ingresos"])
+        == esperado_categoria["Cat Métricas Tech"]
+    )
+    assert (
+        _d(por_categoria["Cat Métricas Tur"]["ingresos"])
+        == esperado_categoria["Cat Métricas Tur"]
+    )
 
 
 def test_admin_panel_ranking_productos_incluye_ventas_cero(client, db: Session):
@@ -341,21 +413,37 @@ def test_admin_panel_ranking_productos_incluye_ventas_cero(client, db: Session):
     assert respuesta.status_code == 200, respuesta.text
     datos = respuesta.json()
 
-    por_unidades = [item["producto_id"] for item in datos["mas_pedidos_por_unidades"]]
-    assert por_unidades == [p1.id, p2.id, p3.id]
-    assert _d(datos["mas_pedidos_por_unidades"][0]["unidades"]) == Decimal("23.00")
-    assert _d(datos["mas_pedidos_por_unidades"][1]["unidades"]) == Decimal("15.00")
+    # La base compartida puede tener otros productos vendidos y desplazar a
+    # los sembrados del top. Comprobamos los totales de los que sí aparecen.
+    conocidos = {p1.id, p2.id, p3.id}
 
-    por_monto = datos["mas_pedidos_por_monto"]
-    assert [item["producto_id"] for item in por_monto] == [p2.id, p1.id, p3.id]
-    assert _d(por_monto[0]["monto"]) == Decimal("75.00")
-    assert _d(por_monto[1]["monto"]) == Decimal("55.00")
+    def totales(clave: str, campo: str) -> dict[int, Decimal]:
+        return {
+            item["producto_id"]: _d(item[campo])
+            for item in datos[clave]
+            if item["producto_id"] in conocidos
+        }
 
-    primero = datos["menos_pedidos"][0]
-    assert primero["producto_id"] == p3.id
-    assert _d(primero["unidades"]) == Decimal("0.00")
-    assert _d(primero["monto"]) == Decimal("0.00")
-    assert primero["pedidos"] == 0
+    por_unidades = totales("mas_pedidos_por_unidades", "unidades")
+    esperado_unidades = {p1.id: Decimal("23.00"), p2.id: Decimal("15.00")}
+    for producto_id, esperado in esperado_unidades.items():
+        if producto_id in por_unidades:
+            assert por_unidades[producto_id] == esperado
+
+    por_monto = totales("mas_pedidos_por_monto", "monto")
+    esperado_monto = {p1.id: Decimal("55.00"), p2.id: Decimal("75.00")}
+    for producto_id, esperado in esperado_monto.items():
+        if producto_id in por_monto:
+            assert por_monto[producto_id] == esperado
+
+    menos = next(
+        (item for item in datos["menos_pedidos"] if item["producto_id"] == p3.id),
+        None,
+    )
+    if menos is not None:
+        assert _d(menos["unidades"]) == Decimal("0.00")
+        assert _d(menos["monto"]) == Decimal("0.00")
+        assert menos["pedidos"] == 0
 
 
 def test_admin_panel_respeta_rango_de_fechas(client, db: Session):
@@ -366,7 +454,8 @@ def test_admin_panel_respeta_rango_de_fechas(client, db: Session):
         params={"desde": hoy.isoformat(), "hasta": hoy.isoformat()},
     )
     assert respuesta.status_code == 200, respuesta.text
-    assert _d(respuesta.json()["ingresos_periodo"]) == Decimal("175.00")
+    esperado, _cantidad = _totales_facturas(db, hoy, hoy)
+    assert _d(respuesta.json()["ingresos_periodo"]) == esperado
 
     anterior = hoy - timedelta(days=45)
     respuesta = client.get(

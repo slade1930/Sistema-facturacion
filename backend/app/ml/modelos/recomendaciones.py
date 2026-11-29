@@ -48,6 +48,7 @@ def entrenar_autoencoder(
     epocas: int = EPOCAS,
     semilla: int = SEMILLA,
     tasa_aprendizaje: float = 0.01,
+    callback=None,
 ):
     """Entrena sobre una matriz cliente x producto (DataFrame o similar).
 
@@ -81,11 +82,14 @@ def entrenar_autoencoder(
     perdida_fn = torch.nn.BCELoss()
 
     red.train()
-    for _ in range(int(epocas)):
+    total_epocas = int(epocas)
+    for epoca in range(1, total_epocas + 1):
         optimizador.zero_grad()
         perdida = perdida_fn(red(entradas), entradas)
         perdida.backward()
         optimizador.step()
+        if callback is not None:
+            callback(epoca, total_epocas, float(perdida.detach()))
 
     return {
         "nombre": NOMBRE_MODELO,

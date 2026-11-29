@@ -4,6 +4,7 @@ import sys
 from pathlib import Path
 
 import pytest
+from fastapi.testclient import TestClient
 from nicegui import core, ui
 from nicegui.client import Client
 from nicegui.testing import User
@@ -25,13 +26,17 @@ from state.cliente_api import ErrorApi
 
 
 RUTAS_ESPERADAS = {
-    "/",
     "/admin",
     "/admin/auditoria",
     "/admin/catalogo",
     "/admin/catalogo/categorias",
     "/admin/empresas",
     "/admin/inventario",
+    "/admin/ml",
+    "/admin/ml/anomalias",
+    "/admin/ml/asistente",
+    "/admin/ml/pronostico",
+    "/admin/ml/recomendaciones",
     "/admin/panel",
     "/admin/pedidos",
     "/admin/pedidos/por-facturar",
@@ -41,6 +46,7 @@ RUTAS_ESPERADAS = {
     "/facturacion/detalle",
     "/facturacion/historial",
     "/facturacion/nueva",
+    "/inicio",
     "/pedidos/convertir-a-factura",
     "/pedidos/detalle",
     "/pedidos/formulario",
@@ -54,6 +60,7 @@ RUTAS_ESPERADAS = {
 # presente (por ejemplo al integrar C sobre `desarrollo`).
 RUTAS_PORTAL_EMPRESAS = {
     "/login",
+    "/logout",
     "/registro",
     "/portal/cambiar-clave",
     "/portal/carrito",
@@ -64,6 +71,9 @@ RUTAS_PORTAL_EMPRESAS = {
     "/portal/inicio",
     "/portal/mi-cuenta",
     "/portal/pedidos",
+    "/portal/pronostico",
+    "/portal/recomendaciones",
+    "/portal/asistente",
 }
 
 
@@ -126,12 +136,22 @@ def test_app_registra_todas_las_rutas(monkeypatch):
     }
 
 
+def test_raiz_lleva_directo_al_login():
+    _cargar_app()
+
+    cliente = TestClient(core.app)
+    respuesta = cliente.get("/", follow_redirects=False)
+
+    assert respuesta.status_code == 307
+    assert respuesta.headers["location"] == "/login"
+
+
 @pytest.mark.anyio
 async def test_inicio_renderiza_titulo_y_acciones():
     app = _cargar_app()
 
     async with user_simulation(root=app.inicio) as user:
-        await user.open("/")
+        await user.open("/inicio")
         await user.should_see("Tu facturación, en orden")
         await user.should_see("¿Qué quieres hacer?")
         await user.should_see("Verificación pública")

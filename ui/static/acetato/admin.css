@@ -1,0 +1,188 @@
+/* ACETATO · 6/6 · administración.
+   Se carga solo para el rol admin. Todo el contenido vive en @layer admin,
+   sin inyecciones ni dependencias de javascript. */
+
+@layer admin {
+  .orq-admin-enlace {
+    display: inline-flex;
+    align-items: center;
+    min-width: 0;
+    min-height: var(--acetato-altura-control);
+    padding: 0 var(--acetato-e3);
+    border-radius: var(--acetato-radio-pildora);
+    color: var(--acetato-anulada) !important;
+    font-size: var(--acetato-tamano-dato) !important;
+    font-weight: 700 !important;
+    text-decoration: none;
+  }
+
+  .orq-admin-enlace[aria-current='page'] {
+    background: var(--acetato-vidrio-decorativo);
+    color: var(--acetato-tinta) !important;
+  }
+
+  .orq-admin-tarjetas {
+    display: grid;
+    gap: var(--acetato-e3);
+    grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+    width: 100%;
+    min-width: 0;
+  }
+
+  .orq-admin-tarjeta,
+  .acetato-admin-tarjeta {
+    position: relative;
+    min-width: 0;
+    min-height: 96px;
+    padding: var(--acetato-e3);
+    border: var(--acetato-borde);
+    border-left: var(--acetato-e1) solid var(--acetato-violeta);
+    border-radius: var(--acetato-radio-panel);
+    background: var(--acetato-vidrio-hoja);
+    box-shadow: var(--acetato-sombra-control);
+  }
+
+  .orq-admin-tarjeta--dinero,
+  .acetato-admin-tarjeta--dinero {
+    border-left-color: var(--acetato-fucsia-tinta);
+  }
+
+  .orq-admin-tarjeta--alerta,
+  .acetato-admin-tarjeta--alerta {
+    border-left-color: var(--acetato-alerta);
+  }
+
+  .orq-admin-tarjeta-etiqueta,
+  .acetato-admin-tarjeta-etiqueta {
+    color: var(--acetato-anulada) !important;
+    font-size: var(--acetato-tamano-dato) !important;
+  }
+
+  .orq-admin-tarjeta-valor,
+  .acetato-admin-tarjeta-valor {
+    color: var(--acetato-tinta) !important;
+    font-family: var(--acetato-titulos) !important;
+    font-size: 28px;
+    font-variant-numeric: tabular-nums;
+    line-height: 34px;
+  }
+
+  .orq-admin-bloque,
+  .acetato-admin-bloque {
+    width: 100%;
+    min-width: 0;
+    margin-top: var(--acetato-e6);
+    padding-top: var(--acetato-e4);
+    border-top: var(--acetato-borde);
+  }
+
+  .orq-admin-grafico,
+  .acetato-admin-grafico {
+    width: 100% !important;
+    min-width: 0;
+    height: 300px !important;
+    border: var(--acetato-borde);
+    border-radius: var(--acetato-radio-panel);
+    background: var(--acetato-petalo);
+    overflow: hidden;
+  }
+
+  .orq-admin-dos {
+    display: grid;
+    gap: var(--acetato-e4);
+    grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+    width: 100%;
+    min-width: 0;
+  }
+
+  .orq-admin-alerta,
+  .acetato-admin-alerta {
+    min-width: 0;
+    padding: var(--acetato-e2) var(--acetato-e3);
+    border-left: var(--acetato-e1) solid var(--acetato-alerta);
+    border-radius: var(--acetato-radio-hoja);
+    background: var(--acetato-vidrio-hoja);
+    color: var(--acetato-alerta) !important;
+  }
+
+  .orq-admin-nota {
+    color: var(--acetato-anulada) !important;
+    font-size: var(--acetato-tamano-dato) !important;
+  }
+
+  .orq-admin-tabla td,
+  .orq-admin-tabla th,
+  .acetato-admin-tabla td,
+  .acetato-admin-tabla th {
+    padding: var(--acetato-e3);
+    border-bottom: var(--acetato-borde);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .orq-admin-acciones {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--acetato-e2);
+    width: 100%;
+    min-width: 0;
+    margin-top: var(--acetato-e4);
+    padding-top: var(--acetato-e3);
+    border-top: var(--acetato-borde);
+  }
+
+  @media (max-width: 900px) {
+    .orq-admin .orq-nombre-marca {
+      font-size: var(--acetato-tamano-dato) !important;
+    }
+
+    .orq-admin-tarjetas,
+    .orq-admin-dos {
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    .orq-admin-grafico,
+    .acetato-admin-grafico {
+      height: 260px !important;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .orq-admin-enlace,
+    .orq-admin-tarjeta,
+    .acetato-admin-tarjeta {
+      transition: none !important;
+    }
+  }
+
+  @media (prefers-reduced-transparency: reduce) {
+    .orq-admin-enlace[aria-current='page'],
+    .orq-admin-tarjeta,
+    .acetato-admin-tarjeta,
+    .orq-admin-alerta,
+    .acetato-admin-alerta {
+      background: var(--acetato-petalo);
+    }
+  }
+
+  @media (prefers-contrast: more) {
+    .orq-admin-tarjeta,
+    .acetato-admin-tarjeta,
+    .orq-admin-grafico,
+    .acetato-admin-grafico,
+    .orq-admin-alerta,
+    .acetato-admin-alerta,
+    .orq-admin-bloque,
+    .acetato-admin-bloque {
+      border: 2px solid var(--acetato-tinta);
+    }
+
+    .orq-admin-tarjeta--dinero,
+    .acetato-admin-tarjeta--dinero,
+    .orq-admin-tarjeta--alerta,
+    .acetato-admin-tarjeta--alerta,
+    .orq-admin-alerta,
+    .acetato-admin-alerta {
+      border-left-color: var(--acetato-tinta);
+    }
+  }
+}

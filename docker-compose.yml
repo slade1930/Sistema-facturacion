@@ -1,8 +1,9 @@
-# Gente, esto levanta lo mínimo del Hito 1: PostgreSQL y la API.
-# Los valores por defecto son de ejemplo; si quieren otros, pongan un .env en la raíz.
+# Los servicios se conectan a Neon. El Postgres local queda solo como opción
+# para pruebas puntuales: docker compose --profile local-db up db
 services:
   db:
     image: postgres:16-alpine
+    profiles: ["local-db"]
     environment:
       POSTGRES_USER: ${POSTGRES_USER:-factura}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-factura}
@@ -17,20 +18,25 @@ services:
 
   backend:
     build: ./backend
-    depends_on:
-      db:
-        condition: service_healthy
     environment:
-      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-factura}:${POSTGRES_PASSWORD:-factura}@db:5432/${POSTGRES_DB:-factura}
-      FACTURA_HMAC_KEY: ${FACTURA_HMAC_KEY:?Define FACTURA_HMAC_KEY en tu .env}
-      API_KEY: ${API_KEY:?Define API_KEY en tu .env}
+      DATABASE_URL: ${DATABASE_URL:?Define DATABASE_URL en tu .env.local}
+      DATABASE_URL_UNPOOLED: ${DATABASE_URL_UNPOOLED:-}
+      CLOUDINARY_CLOUD_NAME: ${CLOUDINARY_CLOUD_NAME:?Define CLOUDINARY_CLOUD_NAME en tu .env.local}
+      CLOUDINARY_API_KEY: ${CLOUDINARY_API_KEY:?Define CLOUDINARY_API_KEY en tu .env.local}
+      CLOUDINARY_API_SECRET: ${CLOUDINARY_API_SECRET:?Define CLOUDINARY_API_SECRET en tu .env.local}
+      FACTURA_HMAC_KEY: ${FACTURA_HMAC_KEY:?Define FACTURA_HMAC_KEY en tu .env.local}
+      API_KEY: ${API_KEY:?Define API_KEY en tu .env.local}
       FACTURA_VERIFICACION_BASE_URL: ${FACTURA_VERIFICACION_BASE_URL:-http://localhost:8000}
+      MIN_EMPRESAS: ${MIN_EMPRESAS:-3}
+      K: ${K:-5}
+      DECAIMIENTO_DIAS: ${DECAIMIENTO_DIAS:-90}
+      VENTANA_DIAS: ${VENTANA_DIAS:-365}
     ports:
       - "8000:8000"
     # Modelos entrenados: persisten acá y nunca entran a Git.
     volumes:
       - ./backend/ml_models:/app/ml_models
-    # Esperamos a la db, pasamos migraciones y recién ahí arranca uvicorn.
+    # La URL de migraciones es directa (sin -pooler) cuando se define.
     command: >
       sh -c "alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port 8000"
 
@@ -41,7 +47,8 @@ services:
         condition: service_started
     environment:
       BACKEND_URL: http://backend:8000
-      API_KEY: ${API_KEY:?Define API_KEY en tu .env}
+      API_KEY: ${API_KEY:?Define API_KEY en tu .env.local}
+      UI_STORAGE_SECRET: ${UI_STORAGE_SECRET:?Define UI_STORAGE_SECRET en tu .env.local}
       UI_PORT: "8080"
     ports:
       - "8080:8080"

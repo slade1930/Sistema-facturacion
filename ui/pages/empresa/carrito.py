@@ -46,6 +46,7 @@ async def pagina_carrito_empresa() -> None:
     if not auth.exigir_sesion():
         return
     montar_portal("Mi carrito", ruta_activa="/portal/carrito")
+    api = auth.cliente_portal()
 
     carrito = sesion.carrito
     mensajes = ui.column().classes("w-full gap-1")
@@ -106,7 +107,7 @@ async def pagina_carrito_empresa() -> None:
         with resultado:
             estado_cargando(3)
         try:
-            datos = await asyncio.to_thread(calcular, auth.cliente_portal(), carrito)
+            datos = await asyncio.to_thread(calcular, api, carrito)
         except ErrorApi as error:
             resultado.clear()
             mostrar_error(mensajes, error)
@@ -138,7 +139,8 @@ async def pagina_carrito_empresa() -> None:
 
     async def confirmar() -> None:
         if not carrito:
-            notificar("El carrito está vacío.", tipo="warning")
+            with mensajes:
+                ui.label("El carrito está vacío.").classes("orq-error")
             return
         mensajes.clear()
         if not calculo and not await calcular_totales():
@@ -158,7 +160,7 @@ async def pagina_carrito_empresa() -> None:
         ]
         clave = clave_actual()
         try:
-            respuesta = await asyncio.to_thread(comprar, auth.cliente_portal(), lineas, clave)
+            respuesta = await asyncio.to_thread(comprar, api, lineas, clave)
         except ErrorApi as error:
             mostrar_error(mensajes, error)
             return
@@ -180,10 +182,12 @@ async def pagina_carrito_empresa() -> None:
                 "pedido_id": respuesta.get("pedido_id") or "",
                 "numero_serie": respuesta.get("numero_serie") or "",
                 "total": respuesta.get("total") or "",
+                "creado_en": respuesta.get("creado_en") or "",
                 "reutilizada": "1" if respuesta.get("reutilizada") else "0",
             }
         )
-        ui.navigate.to(f"/portal/compra-exitosa?{consulta}")
+        with mensajes:
+            ui.navigate.to(f"/portal/compra-exitosa?{consulta}")
 
     def vaciar() -> None:
         carrito.clear()

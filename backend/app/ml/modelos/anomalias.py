@@ -49,6 +49,8 @@ class RasgosAnomalia:
     cliente_ruc: str | None = None
     itbms: Decimal | None = None
     serie_repetida: bool = False
+    cantidad_total: Decimal | None = None
+    lineas_count: int | None = None
 
 
 def desde_factura(factura, *, serie_repetida=False) -> RasgosAnomalia:
@@ -65,7 +67,9 @@ def desde_factura(factura, *, serie_repetida=False) -> RasgosAnomalia:
         numero_serie=str(getattr(factura, "numero_serie", "") or ""),
         cliente_ruc=getattr(factura, "cliente_ruc", None),
         itbms=Decimal(str(itbms)) if itbms is not None else None,
-        serie_repetida=bool(serie_repetida),
+        serie_repetida=bool(serie_repetida or base.serie_repetida),
+        cantidad_total=base.cantidad_total,
+        lineas_count=base.lineas_count,
     )
 
 

@@ -14,8 +14,8 @@ class ApiEscritura:
     def __init__(self) -> None:
         self.llamadas: list[tuple[str, str, Any]] = []
 
-    def post(self, ruta: str, json: Any = None) -> dict[str, Any]:
-        self.llamadas.append(("POST", ruta, json))
+    def post(self, ruta: str, json: Any = None, files: Any = None) -> dict[str, Any]:
+        self.llamadas.append(("POST", ruta, files if files is not None else json))
         return {"id": 1}
 
     def put(self, ruta: str, json: Any = None) -> dict[str, Any]:
@@ -191,3 +191,18 @@ def test_admin_catalogo_guarda_producto_segun_el_identificador():
         ("POST", "/api/v1/admin/catalogo/categorias"),
         ("PUT", "/api/v1/admin/catalogo/categorias/2"),
     ]
+
+
+def test_admin_catalogo_envia_la_imagen_al_producto_elegido():
+    api = ApiEscritura()
+
+    catalogo.guardar_imagen_producto(
+        api, 7, "producto.png", b"contenido", "image/png"
+    )
+
+    metodo, ruta, enviado = api.llamadas[0]
+    assert metodo == "POST"
+    assert ruta == "/api/v1/admin/catalogo/productos/7/imagen"
+    assert enviado["archivo"][0] == "producto.png"
+    assert enviado["archivo"][1] == b"contenido"
+    assert enviado["archivo"][2] == "image/png"

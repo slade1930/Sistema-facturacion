@@ -99,6 +99,63 @@ def regla_anulaciones_repetidas(factura: RasgosFactura, historial: list[RasgosFa
     return None
 
 
+def regla_serie_repetida(factura):
+    """Salta cuando el propio modelo ya marcó el número de serie repetido."""
+    if not getattr(factura, "serie_repetida", False):
+        return None
+    serie = str(getattr(factura, "numero_serie", "") or "factura")
+    return Hallazgo(
+        regla="serie_repetida",
+        motivo=f"El número de serie {serie} ya aparece en otra factura.",
+        peso=25,
+    )
+
+
+def regla_cantidad_atipica(factura, historial):
+    """Cantidades mucho mayores que el patrón del cliente."""
+    cantidad = getattr(factura, "cantidad_total", None)
+    valores = [
+        getattr(otra, "cantidad_total", None)
+        for otra in historial
+        if getattr(otra, "cantidad_total", None) is not None
+    ]
+    if cantidad is None or len(valores) < MIN_HISTORIAL_MONTO:
+        return None
+    media = sum(valores, Decimal("0")) / len(valores)
+    if media > 0 and cantidad > media * 3:
+        return Hallazgo(
+            regla="cantidad_atipica",
+            motivo=(
+                f"Cantidad total {cantidad} supera tres veces la media "
+                f"del histórico ({media:.2f})."
+            ),
+            peso=20,
+        )
+    return None
+
+
+def regla_pedido_fuera_de_patron(factura, historial):
+    """Pedidos con muchas más líneas de lo habitual para ese cliente."""
+    lineas = getattr(factura, "lineas_count", None)
+    valores = [
+        getattr(otra, "lineas_count", None)
+        for otra in historial
+        if getattr(otra, "lineas_count", None) is not None
+    ]
+    if lineas is None or len(valores) < MIN_HISTORIAL_MONTO:
+        return None
+    if lineas > max(valores) + 2:
+        return Hallazgo(
+            regla="pedido_fuera_de_patron",
+            motivo=(
+                f"El pedido tiene {lineas} líneas, más de las que "
+                f"aparecen en el histórico (máximo {max(valores)})."
+            ),
+            peso=15,
+        )
+    return None
+
+
 @dataclass(frozen=True)
 class ResultadoAnomalia:
     factura_id: int
@@ -113,6 +170,9 @@ def evaluar_factura(factura: RasgosFactura, historial: list[RasgosFactura]) -> R
         regla_descuento_alto(factura),
         regla_duplicado(factura, historial),
         regla_anulaciones_repetidas(factura, historial),
+        regla_serie_repetida(factura),
+        regla_cantidad_atipica(factura, historial),
+        regla_pedido_fuera_de_patron(factura, historial),
     ]
     hallazgos = [h for h in resultados if h is not None]
     puntaje = min(sum(h.peso for h in hallazgos), PUNTAJE_MAXIMO)

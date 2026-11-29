@@ -1,125 +1,253 @@
-# ORQUÍDEA — sistema visual de la facturación
+# ACETATO — sistema de diseño, versión 2
 
-Fuente de verdad de la interfaz. Si un estilo nuevo en `ui/` no se explica con este documento, hay que cambiar el documento o quitar el estilo. La segunda pasada eliminó el riel lateral: la navegación vive arriba.
+Fuente de verdad de la interfaz. Toda clase, color, sombra o movimiento que aparezca en `ui/` debe explicarse acá. Si no se explica, se quita.
 
-## Paleta
+Esta versión reemplaza la de ORQUÍDEA. Conserva lo que es lenguaje propio —el ticket troquelado, los sellos de estado, las fuentes locales y el fucsia como foco— y cambia el soporte: de papel a **acetato teñido de orquídea**. La interfaz debe sentirse como una hoja translúcida sobre un talonario limpio, no como un panel de control genérico.
 
-| Nombre | Hex | Uso | Contraste |
+## 1. Concepto
+
+Sistema de facturación para Panamá: talonario, sello, perforado y ahora acetato. Personalidad: limpio, translúcido, preciso, cálido.
+
+- Blanco y morado dominan. El fucsia solo aparece donde pide atención: foco, activo, oferta, error.
+- El escenario ciruela oscuro existe solo en acceso y registro. En el resto, el fondo es blanco con dos o tres siluetas grandes de pétalo en violeta a baja opacidad, fijas y estáticas.
+- El vidrio necesita algo detrás: las siluetas y la hoja troquelada. Nunca un degradado morado-azul ni un resplandor decorativo.
+- Cada superficie con texto es suficientemente opaca para contraste AA. El vidrio es un material, no una excusa para bajar el contraste.
+
+### Revisión contra la plantilla
+
+¿Esto lo haría cualquier sistema de facturación morado? No, por cinco decisiones concretas:
+
+1. La navegación es un **talonario**: pestañas con faja deslizante y un dock inferior con la misma faja, no una barra de menú estándar.
+2. La ficha de producto es una **hoja de acetato** con esquina troquelada; la oferta es una etiqueta de precio con el anterior tachado, nunca un sello rotado.
+3. Las ofertas viven en una **carpeta de plástico** con lomo y hojas, no en un carrusel de tarjetas.
+4. El ticket sigue troquelado y el sello sigue siendo el único golpe de tinta; no hay tarjetas idénticas con la misma sombra.
+5. La paleta de comandos se llama **Índice** y busca vistas y productos; no es un buscador global con otro nombre.
+
+Lo que se quitó deliberadamente: héroe centrado, flechas al final de los botones, emojis, MAYÚSCULAS con tracking sobre cada título, puntos medios entre metadatos, texto mono pequeño, brillos gratis y elevación de tarjetas al pasar el cursor.
+
+## 2. Paleta y tokens
+
+| Nombre del token | Hex | Semántica |
+|---|---|---|
+| `--tinta` | `#220A3A` | Texto fuerte, trazo de marca, foco de lectura |
+| `--violeta` | `#6C2BD9` | Acción principal, faja activa, siluetas |
+| `--violeta-hondo` | `#3A0088` | Sombras de marca y borde interior del vidrio |
+| `--fucsia` | `#D4157F` | Foco, activo, oferta que pide atención, relleno de sello |
+| `--fucsia-tinta` | `#A30F61` | Texto fucsia sobre lila o vidrio |
+| `--lila` | `#F1EAFD` | Superficies suaves, filas alternas, esqueletos |
+| `--lila-borde` | `#E4D6FA` | Divisores y borde de hoja |
+| `--lila-hielo` | `#FBF8FF` | Filas pares y fondos de datos |
+| `--pétalo` | `#FFFFFF` | Hoja, ticket, superficie sólida de lectura |
+| `--fondo` | `#FCFAFF` | Fondo de página |
+| `--ciruela` | `#1B0B2E` | Escenario de acceso y registro |
+| `--éxito` | `#145C45` | Emitida, confirmación |
+| `--alerta` | `#7A4A00` | En revisión, advertencia |
+| `--error` | `#9C1B2E` | Fallo, acción peligrosa |
+| `--anulada` | `#6B5F77` | Anulada y texto secundario |
+
+Contraste mínimo exigido, calculado con WCAG 2.1: texto normal 4,5:1; texto grande 3:1; componentes y foco 3:1. El fucsia `#D4157F` sobre lila no llega a AA para texto: sobre lila se usa `--fucsia-tinta`. El fucsia puro queda reservado a rellenos con texto blanco y a marcas de 1–4 px.
+
+### Superficies de vidrio
+
+| Superficie | Composición | Uso | Opacidad mínima |
 |---|---|---|---|
-| Tinta ciruela | `#220A3A` | Texto fuerte, trazo de la marca | 17,91:1 sobre blanco |
-| Violeta orquídea | `#6C2BD9` | Acciones principales | 7,03:1 con blanco |
-| Fucsia buganvilla | `#D4157F` | Foco, subrayado activo, relleno de sello, atención | 4,98:1 con blanco |
-| Fucsia tinta | `#A30F61` | Texto fucsia sobre lila | 6,41:1 sobre lila |
-| Lila bruma | `#F1EAFD` | Superficies suaves, filas alternas, cajón | 15,29:1 con tinta |
-| Blanco pétalo | `#FFFFFF` | Encabezado, hojas y tickets | fondo de página `#FCFAFF` |
-| Éxito | `#145C45` | Estado emitida, confirmaciones | 7,93:1 con blanco |
-| Alerta | `#7A4A00` | En revisión | 7,48:1 con blanco |
-| Error | `#9C1B2E` | Fallos de validación | 8,05:1 con blanco |
-| Anulada | `#6B5F77` | Estado anulada, con tachado | 5,95:1 con blanco |
+| `vidrio-hoja` | `--pétalo` al 96 % + borde interior `--violeta-hondo` al 10 % | Paneles con texto | 0,96 |
+| `vidrio-flotante` | `--pétalo` al 92 % + `backdrop-filter: blur(12px)` | Barra superior, dock, cajón | 0,92 |
+| `vidrio-decorativo` | `--lila` al 86 % | Faja del indicador, adornos sin texto | 0,86 |
+| `vidrio-acceso` | `--ciruela` al 88 % sobre resplandor | Tarjeta de login y registro | 0,88 |
 
-Contraste calculado con la fórmula WCAG 2.1. El fucsia `#D4157F` sobre lila da 4,26:1 y no llega a AA para texto: se usa `#A30F61` para texto sobre lila; el fucsia original queda reservado a rellenos con texto blanco. Ningún texto usa negro puro.
+Máximo tres capas con `backdrop-filter` por pantalla y nunca anidadas más de dos. En `prefers-reduced-transparency: reduce` o `prefers-contrast: more`, todas pasan a superficie sólida: `--pétalo` en claro, `--ciruela` en acceso, con borde de 2 px.
 
-## Tipografía
+### Sombras con intención
 
-- **Bricolage Grotesque** (variable 400–800, OFL): titulares, folios y totales grandes.
-- **Onest** (variable 400–700, OFL): texto, etiquetas y datos de tabla.
-- Ambas están en `ui/static/fonts/` como `woff2`, con licencia OFL al lado. No hay CDN ni peticiones externas.
-- Cifras con `font-variant-numeric: tabular-nums` en folios, totales, importes y celdas numéricas.
-- Escala: `xs` 12/16, `sm` 14/20, `body` 16/24, `h3` 20/28, `h2` 28/34, `h1` 40/46, `folio` 56/58.
+| Token | Valor | Dónde |
+|---|---|---|
+| `--sombra-hoja` | `0 1px 0 var(--lila-borde), 0 10px 28px rgb(34 10 58 / 0.08)` | Ticket y cajón lateral |
+| `--sombra-flotante` | `0 12px 32px rgb(34 10 58 / 0.16)` | Barra y dock |
+| `--sombra-sello` | `0 0 0 4px var(--pétalo), 0 10px 24px rgb(34 10 58 / 0.18)` | Sello, solo al golpear |
+| `--sombra-carpeta` | `0 18px 40px rgb(34 10 58 / 0.20)` | Carpeta abierta |
 
-## Espacio, radios y divisores
+No existe `box-shadow` genérica para tarjetas. Los paneles separan por borde de luz y por espacio, no por sombra.
 
-Escala de espacio 4, 8, 12, 16, 24, 32, 48, 64. Radios: ticket y hoja `2px`, controles `10px`, cajón y paneles `4px`, tablas `0`, sello `50%`. Un divisor de 1px en lila oscuro `#E4D6FA` solo cuando separa bloques reales. Sin sombras grises repetidas ni degradados decorativos.
+## 3. Tipografía
 
-## Foco y táctil
+- **Bricolage Grotesque** variable 400–800: títulos, folios, totales y KPI.
+- **Onest** variable 400–700: texto, etiquetas, datos y tablas.
+- Archivos `woff2` locales en `ui/static/fonts/` con licencia OFL. Sin CDN ni peticiones externas.
+- Cifras siempre `font-variant-numeric: tabular-nums` en folios, importes, KPI y celdas numéricas.
 
-`:focus-visible` con contorno fucsia de 2px y separación de 2px. Botones, enlaces y campos con `44px` de alto mínimo. El hover de fila marca una barra fucsia a la izquierda; no hay elevación de tarjetas.
+| Nombre | Tamaño / interlineado | Uso |
+|---|---|---|
+| `micro` | 12 / 16 | SKU, ayuda breve, leyenda de eje |
+| `dato` | 14 / 20 | Tablas, chips, metadatos |
+| `cuerpo` | 16 / 24 | Texto y campos |
+| `sección` | 20 / 28 | Encabezado de bloque |
+| `página` | 32 / 38 | Único H1 |
+| `kpi` | 44 / 48 | Cifra principal del tablero |
+| `folio` | 56 / 58 | Ticket y comprobante |
 
-## Navegación superior
+Nada por debajo de 12 px. Los textos de 12–14 px nunca son la única vía de una acción.
+
+## 4. Espaciado y radios
+
+Escala: `4, 8, 12, 16, 24, 32, 48, 64`. Ancho útil: `1180 px`. Barra flotante: altura `64 px`, separada `16 px` del borde.
+
+Radios con jerarquía:
+
+| Token | Valor | Elemento |
+|---|---|---|
+| `--radio-hoja` | `2 px` | Ticket, comprobante, esquina troquelada |
+| `--radio-control` | `10 px` | Campos y botones |
+| `--radio-panel` | `18 px` | Paneles de vidrio y ficha de producto |
+| `--radio-pildora` | `999 px` | Barra, dock, faja, chips, botón Índice |
+| `--radio-sello` | `50 %` | Sello de estado |
+
+Botones, enlaces, chips y campos: `44 px` mínimo de área táctil. `:focus-visible` con contorno de 2 px en `--fucsia` y separación de 2 px; en acceso, contorno en `--pétalo`.
+
+## 5. Navegación
+
+### Escritorio
+
+La barra flotante es una píldora de vidrio con tres zonas: marca, pestañas y acciones. El nombre de la empresa aparece solo dentro del menú de usuario, nunca repetido en la barra. El botón **Índice** abre con `Ctrl+K` y busca vistas y productos; solo navega.
+
+Empresa: Inicio, Catálogo, Carrito (con contador), Pedidos, Facturas, Mi cuenta.
+Admin: Operación, Catálogo e inventario, Empresas, Auditoría. Los permisos no cambian.
 
 ```
-┌──────────────────────────────────────────────────────────────────────┐
-│ ∨ Orquídea · Negocio │ Facturación ▾ Catálogo ▾ Pedidos ▾ … │ Emitir │
-├──────────────────────────────────────────────────────────────────────┤
-│  Facturas emitidas                                                  │
-│  ├──────────────── filtros ordenados ────────────────────────────────┤
-│  │ Número      Cliente       Total      Estado                      │ │
-│  └───────────────────────────────────────────────────────────────────┘ │
-└──────────────────────────────────────────────────────────────────────┘
+┌───────────────────────────────────────────────────────────────────────┐
+│  ◇ ACETATO    Inicio  Catálogo  Carrito ③  Pedidos  Facturas   [Índice]│
+└───────────────────────────────────────────────────────────────────────┘
+        ▲ faja de acetato deslizante, 2 px de borde de luz
 ```
 
-- Encabezado fijo, blanco pétalo. Marca a la izquierda, menú horizontal por tema y acción "Emitir factura" a la derecha.
-- El nombre del negocio aparece al lado de la marca **solo si existe en la configuración**; nunca una URL ni una ruta técnica.
-- Menús desplegables por tema: Facturación (Talonario, Emitidas), Catálogo (Productos, Carrito), Pedidos (Por facturar, Nuevo pedido), Consultar (Verificación) y Negocio (Datos del negocio). Solo páginas que existen.
-- Cada grupo responde a clic, `Enter`/`Espacio` (botón nativo), `ArrowDown` (abre y enfoca el primer enlace) y `Escape` (cierra). Un clic fuera también cierra.
-- Activo = subrayado fucsia de 4px y texto tinta ciruela. El subrayado cuelga del enlace hijo correcto, no de un texto decorativo.
-- A `≤900px` el menú se convierte en hamburguesa con cajón deslizable desde arriba; se cierra al elegir una opción. No hay barra inferior ni restos del riel.
-- Un solo `montar_layout` para las 13 rutas. No hay contenedores paralelos ni estilos de riel residuales.
+Entre 900 y 1100 px, Pedidos, Facturas y Mi cuenta pasan a **Más**. Desde 1100 px la barra cabe en una sola fila.
 
-## Regla de no repetir textos
+### Móvil (≤900 px)
 
-- Una sola ubicación dice dónde estás: el título descriptivo de la página (`Facturas emitidas`, `Pedidos por facturar`, `Comprobar una factura`). El menú solo nombra la sección (`Emitidas`, `Por facturar`, `Verificación`).
-- El título nunca es igual a la opción del menú. Ejemplo: menú `Emitidas` → título `Facturas emitidas`.
-- Las migas aparecen solo en páginas de segundo nivel (detalle de factura, detalle/conversión/éxito de pedido, carrito y formulario de pedido) y muestran únicamente el padre. Nunca aparecen en el inicio.
-- "Última factura emitida" es dato del inicio; no se repite en el encabezado global.
-- No se muestran "NiceGUI", "httpx", "backend", "API", "Interfaz", URLs internas, nombres de archivo ni mensajes de depuración. Solo pueden estar en comentarios o en este documento. Los errores se explican en español con `mostrar_error`.
+Sin hamburguesa. Dock inferior de cinco opciones con faja deslizante, `safe-area-inset-bottom` y contenido con padding inferior para no quedar tapado.
 
-## Anatomía del inicio
+```
+│  contacto                                                             │
+│                                                                       │
+├───────────────────────────────────────────────────────────────────────┤
+│  Inicio     Catálogo    Carrito ③    Pedidos     Más                  │
+│              ▔▔▔▔▔▔ faja activa                                       │
+└───────────────────────────────────────────────────────────────────────┘
+```
 
-1. **Portada real:** título "Tu facturación, en orden" y ticket troquelado de la última factura emitida (folio, fecha, cliente, RUC, sello, total y enlace al detalle). Si no hay facturas, estado vacío tranquilo.
-2. **¿Qué quieres hacer?:** entradas numeradas a módulos que existen: emitir factura, revisar emitidas, armar pedido, ver productos y comprobar factura.
-3. **Cómo funciona:** cuatro pasos numerados: pedido → factura → QR → verificación.
-4. **Actividad real:** últimas 5 facturas del historial y aviso "Pedidos por facturar: N" solo si el endpoint responde. Sin tarjetas de métricas inventadas. estados de carga, error y vacío.
-5. **Verificación pública:** serie y código con el mismo botón "Verificar"; navega a la página de verificación ya precargada.
-6. **Pie:** nombre y RUC del negocio solo si existen en la configuración.
+La faja es la misma idea que la pestaña de escritorio: una tira translúcida que se desliza, no un punto indicador genérico.
 
-## Patrón de formularios
+### Regla de textos
 
-- `seccion_formulario(titulo, ayuda)` con rejilla de 2 columnas en escritorio y 1 en móvil. Etiquetas arriba (`stack-label`), ayuda y errores debajo.
-- `campo_orquidea`, `selector_orquidea` (búsqueda para clientes y productos) y `numero_orquidea` (prefijo `$`, alineación derecha, cifras tabulares).
-- Foco fucsia, error en tinta de error, deshabilitado con opacidad; ningún estado se define solo por color.
-- Barra final pegajosa con acción principal y "Cancelar". El mismo nombre de botón y el mismo aviso de éxito en todo el flujo: "Emitir factura" / "Factura emitida".
-- Nueva factura: formulario a la izquierda, ticket resumen en vivo a la derecha (subtotal, descuento, ITBMS y total animado), líneas agregables y quitables. Los cálculos siguen siendo los del backend.
+Un solo lugar dice dónde estás: el H1 de la página. El menú nombra secciones cortas; no repite el título. Las migas aparecen solo en detalle o flujo de segundo nivel y muestran únicamente el padre. El nombre de la empresa aparece en el menú de usuario y en el saludo del tablero, nunca dos veces en la misma fila.
 
-### Configuración del negocio
+Prohibido en texto visible: `NiceGUI`, `httpx`, `backend`, `API`, URLs internas, rutas de archivo, códigos técnicos, voseo. Trato de tú. Los errores se explican en español con qué pasó y cómo seguir.
 
-- Sin fila: se abre el formulario de primera configuración, nunca un error. El primer guardado usa el `PUT` existente con `empresa_nombre` y `empresa_ruc`; después solo se envían los campos cambiados y aparece `Cambios guardados`.
-- Los errores de validación se muestran debajo del campo; el logo tiene vista previa y sus fallos se explican sin rutas ni códigos. El nombre y el RUC guardados aparecen en el inicio y en el PDF.
-- Si no hay conexión: `No pudimos conectar con el sistema. Revisa tu conexión e inténtalo de nuevo.` con botón `Reintentar`.
+## 6. Componentes
 
-### Carrito
+| Componente | Regla |
+|---|---|
+| `shell` | Una sola construcción por rol. Monta barra, dock, H1 y, solo si procede, el CSS de admin. |
+| `encabezado_pagina` | Un H1 por pantalla. Título descriptivo; acción principal opcional a la derecha. |
+| `panel_vidrio` | Borde de luz interior, radio `--radio-panel`, sin sombra de tarjeta. |
+| `kpi` | Cifra Bricolage, etiqueta Onest, cuenta una sola vez por vista. |
+| `segmentado` | Control de periodo o presentación. Faja deslizante; no botones sueltos. |
+| `grafico` | `ui.echart` o SVG propio con la paleta de tokens; tooltip al pasar el cursor, sin colores nuevos. |
+| `ticket_documento` | Única implementación para las siete pantallas que hoy lo repiten. Troquel superior, sello y total tabular. |
+| `sello_estado` | Tinta con rotación leve; anulada tachada y gris. No es pastilla redonda. |
+| `ficha_producto` | Hoja de acetato con esquina troquelada. Foto del producto cuando viene en `media/...` o http(s), marca, nombre, presentación, SKU discreto, precio y existencia solo si viene del endpoint. |
+| `precio_oferta` | Precio anterior tachado, precio nuevo y etiqueta `−15 %` como precio. Nunca sello rotado. |
+| `carpeta_ofertas` | Plástico esmerilado, lomo visible, tapa que gira y hojas que salen. Escape la cierra. |
+| `tabla_datos` | Columnas con prioridad, primera fija, detalle en cajón lateral, lista apilada en móvil **con todas las acciones**. |
+| `seccion_formulario` / `campo` | Rejilla 2/1, etiqueta arriba, ayuda y error debajo, foco fucsia. |
+| `estado_vacio` / `esqueleto` / `confirmacion` | Estados explícitos; el vacío invita a actuar, nunca dice solo “sin datos”. |
 
-- `Añadir al carrito` respeta cantidad y presentación; `Media caja` solo se ofrece si el producto la permite y los inactivos no se pueden añadir. El aviso es `Producto añadido` y la cabecera muestra el contador.
-- El carrito vive en el almacenamiento de la pestaña, separado por usuario; las líneas se pueden editar y los totales pasan por esqueleto y se animan con el ticket ORQUÍDEA.
-- Estado vacío exacto: `Tu carrito está vacío. Añade productos desde el catálogo`.
-- `Confirmar pedido` crea el pedido con el `POST` existente y termina en `Pedido creado`. Los errores 422, 404, 409 y de red se explican con acciones comprensibles, sin códigos.
-- Todos los textos usan trato de tú: `Elige`, `Agrega`, `Prueba`, `Revisa`, `Intenta`.
+### Esquema: tablero de mi empresa
 
-## Tablas y listas
+```
+┌ Saludo de la empresa · sector ──────────── [7] [30] [90]  [Hacer un pedido] ┐
+│ ┌ Total comprado ┐ ┌ Pedidos ┐ ┌ Facturas ┐ ┌ Ahorro ┐                     │
+│ │   B/. 1 284    │ │   12    │ │   11     │ │ B/. 96 │                     │
+│ └────────────────┘ └─────────┘ └──────────┘ └────────┘                     │
+│ ┌ Compras en el tiempo · 2/3 ┐ ┌ Por categoría · 1/3 ┐                    │
+│ │        curva suave          │ │     anillo + leyenda │                    │
+│ └─────────────────────────────┘ └──────────────────────┘                    │
+│ ┌ Lo que más pides ┐ ┌ Recomendado para ti ┐ ┌ Actividad reciente ┐        │
+│ │  1… 2… 3…        │ │  hoja + hoja         │ │ sello + sello      │        │
+│ └──────────────────┘ └──────────────────────┘ └────────────────────┘        │
+└────────────────────────────────────────────────────────────────────────────┘
+```
 
-- Tabla plana con filas lila finas, cifras a la derecha, encabezado fijo y paginación con texto claro. Sin tarjeta contenedora.
-- En móvil la tabla se convierte en lista apilada con etiqueta y valor por fila; no se pierde información ni hay desplazamiento horizontal.
-- Filtros ordenados, nunca una sopa de controles. El estado vacío dice qué hacer, sin repetir el título.
+El peso no es uniforme: KPI arriba, tendencia y composición en la fila principal, listas abajo. Si un dato no existe en los endpoints actuales, no se inventa ni se muestra.
 
-## Componentes
+### Esquema: ficha de producto
 
-`montar_layout` (encabezado, menú, cajón, título y migas), `boton_orquidea`, `boton_enlace`, `campo_orquidea`, `selector_orquidea`, `numero_orquidea`, `seccion_formulario`, `barra_acciones`, `mostrar_error`, `confirmar_accion`, `esqueleto`, `sello_estado`, `sello_emitir`, `ticket_factura`, `ticket_resumen`, `total_animado`, `tabla_orquidea`, `estado_vacio`, `estado_cargando` y `notificar`.
+```
+┌──────────────────────────────────────────────────┐
+│ ◜ esquina troquelada                             │
+│ [ foto del producto · 132 px ]                   │
+│ DEMO CAMPO · Demo Despensa                       │
+│ Arroz integral 1 kg                              │
+│ Bolsa 1 kg · SKU SUP-...          [−15 %]        │
+│ B/. 2,76   B/. 3,25 tachado                      │
+│ Disponible · 60 unidades                         │
+│ [ −  2  + ]  [ Añadir al carrito ]               │
+└──────────────────────────────────────────────────┘
+```
 
-## Movimiento
+La foto se recorta con `object-fit: cover` y baja a 108 px en móvil. La marca y la categoría se leen, pero no compiten con el nombre. El descuento es una etiqueta de precio, no un sello. El vuelo al carrito termina en el contador de la barra.
 
-1. Una sola entrada por sesión: el encabezado baja y el pétalo se dibuja con trazo; se guarda una marca en `sessionStorage`.
-2. El sello: baja, golpea con rebote y rotación leve al emitir y al verificar una factura válida. Es el momento estrella.
-3. Los totales cuentan hacia el nuevo valor en el carrito y en el talonario.
-4. Botones con presión, avisos que explican qué pasó y esqueletos en lila. No hay entradas por sección ni hovers decorativos.
-5. `prefers-reduced-motion` detiene todo. JS propio y mínimo, sin librerías ni peticiones externas.
+### Esquema: carpeta de ofertas
 
-## Revisión: ¿esto es lo que haría para cualquier sistema de facturación morado?
+```
+        ┌───────────────────────────────────┐
+        │  OFERTAS · Supermercado · 3       │  ← plástico esmerilado
+│ lomo  │  ╱ brillo que cruza               │
+        ├───────────────────────────────────┤
+        │   hoja 1  ←── sale al abrir       │
+        │   hoja 2                          │
+        └───────────────────────────────────┘
+     Enter abre · Escape cierra · reduced-motion: abierta y quieta
+```
 
-No. Cambié cuatro cosas deliberadamente:
+Sin ofertas, la carpeta no aparece. En móvil no hay inclinación: un toque abre.
 
-- Quité el panel de indicadores genérico y el riel: el inicio es un talonario con una sola última factura real, no cuatro tarjetas de métricas.
-- Los estados dejaron de ser pastillas redondas: son sellos con textura de tinta y rotación; `anulada` va en gris ciruela tachada.
-- La tabla no vive dentro de una tarjeta: es una hoja plana con filas lila. El único borde con personalidad es el troquel del ticket.
-- El fucsia no decora fondos: aparece en foco, subrayado activo, barra de fila y sello. No hay degradado morado-azul, glass ni sombras grises.
+## 7. Movimiento
 
-Autocrítica de la segunda pasada: el borde superior de 6px del ticket y el borde inferior formaban un doble troquel que competía con el sello. Se conserva solo el troquel superior y el inferior se reduce a 1px; la hoja respira y el sello sigue siendo el único golpe visual.
+Solo `transform` y `opacity`, con GSAP local. Sin bibliotecas nuevas ni CDN.
+
+1. **Entrada por sesión:** barra, faja y H1 aparecen una vez; se guarda la marca en `sessionStorage`.
+2. **Cambio de vista:** la vista saliente baja su opacidad y la entrante sube, con una capa de desenfoque estática que también desaparece por opacidad. Duración corta.
+3. **KPI:** cuentan hasta su valor al entrar al tablero, una sola vez.
+4. **Faja del dock y de pestañas:** se desliza con `transform`.
+5. **Carrito:** el producto vuela al contador con `transform`.
+6. **Sello:** golpea al emitir o verificar; es el único rebote.
+7. **Carpeta:** tapa sobre el lomo y hojas deslizándose; `Escape` la cierra.
+8. **Tarjeta de acceso:** inclinación 3D solo con ratón; haz de luz en el borde; destello de carga en el botón.
+
+`prefers-reduced-motion: reduce` deja todo estático: la carpeta ya abierta, los KPI con su valor final y sin transición de vista. No hay fade+slide por sección ni hovers de elevación.
+
+## 8. Accesibilidad
+
+- Contraste AA calculado para cada par de tokens usado: texto sobre vidrio, fucsia, semánticos y texto sobre ciruela.
+- Foco visible siempre; recorrido con `Tab` por barra, dock, Índice y carpeta.
+- `Ctrl+K` abre el Índice; `Escape` lo cierra y devuelve el foco al botón.
+- La carpeta abre con `Enter` y cierra con `Escape`.
+- Todo componente interactivo tiene nombre accesible y estado (activo, cargando, error) que no depende solo de color.
+- En `prefers-contrast: more`, superficies sólidas y bordes de 2 px. En `prefers-reduced-transparency`, vidrio sólido.
+
+## 9. Archivos de estilo
+
+```
+ui/static/acetato/
+├── tokens.css        # colores, tipografía, espacio, radios, vidrio, sombras
+├── base.css          # reset, body, foco, fuentes, utilidades mínimas
+├── layout.css        # barra, pestañas, dock, rejillas, cajón
+├── componentes.css   # hojas, ticket, sellos, tablas, campos, KPI, carpeta
+├── paginas.css       # tablero, catálogo, carrito, detalle, configuración
+└── admin.css         # solo se carga cuando el rol es admin
+ui/static/js/acetato.js
+ui/static/vendor/gsap/
+```
+
+Se inyecta una sola vez con hash de caché. `admin.css` se carga solo para el rol admin. Cero peticiones a dominios externos en ejecución.

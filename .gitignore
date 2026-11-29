@@ -1,4 +1,5 @@
 .env
+.env.local
 __pycache__/
 .venv/
 # Logos subidos por la API: nada de backend/media va a git.
@@ -16,6 +17,11 @@ backend/ml_models/*.pkl
 backend/ml_models/*.joblib
 backend/ml_models/*.pt
 .pytest_cache/
+# Sesiones locales de NiceGUI: pueden contener tokens de prueba.
+ui/.nicegui/
 
 !backend/app/ml/datasets/generados/
 !backend/app/ml/datasets/generados/*.csv
+.neon/
+node_modules/
+.gstack/

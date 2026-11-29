@@ -42,6 +42,16 @@ MENU_ESPERADO = (
     ),
     ("Empresas", (("Empresas", "/admin/empresas"),)),
     (
+        "ML",
+        (
+            ("Resumen", "/admin/ml"),
+            ("Anomalías", "/admin/ml/anomalias"),
+            ("Pronóstico", "/admin/ml/pronostico"),
+            ("Recomendaciones", "/admin/ml/recomendaciones"),
+            ("Asistente", "/admin/ml/asistente"),
+        ),
+    ),
+    (
         "Consultar",
         (
             ("Verificar factura", "/verificar"),
@@ -162,7 +172,7 @@ def test_admin_cliente_admin_cae_al_cliente_base(monkeypatch):
 def test_admin_menu_es_el_acordado():
     assert menu.SECCIONES_ADMIN == MENU_ESPERADO
     assert menu.GRUPOS_ADMIN == frozenset(
-        {"Facturación", "Catálogo", "Pedidos", "Consultar", "Negocio"}
+        {"Facturación", "Catálogo", "Pedidos", "ML", "Consultar", "Negocio"}
     )
     assert menu.RUTAS_ADMIN >= {"/admin", "/admin/panel", "/admin/auditoria"}
     assert menu._activa("/admin") == "/admin/panel"
@@ -188,7 +198,7 @@ def test_admin_y_portal_comparten_la_marca_pero_no_los_enlaces():
 
     for marca in (marca_admin, marca_portal):
         assert "orq-petala" in marca
-        assert "Orquídea" in marca
+        assert "ACETATO" in marca
         assert "orq-nombre-marca" in marca
 
     navegacion_admin = menu._navegacion("/admin/panel")
@@ -196,9 +206,17 @@ def test_admin_y_portal_comparten_la_marca_pero_no_los_enlaces():
 
     assert "/admin/panel" in navegacion_admin
     assert "Auditoría" in navegacion_admin
+    assert "/admin/ml" in navegacion_admin
+    assert "/admin/ml/anomalias" in navegacion_admin
     assert "/portal/" not in navegacion_admin
 
     assert "/portal/inicio" in navegacion_portal
+    for ruta in (
+        "/portal/recomendaciones",
+        "/portal/pronostico",
+        "/portal/asistente",
+    ):
+        assert ruta in navegacion_portal
     assert "/admin/" not in navegacion_portal
     assert "Auditoría" not in navegacion_portal
     assert "Panel" not in navegacion_portal
@@ -226,7 +244,7 @@ def test_admin_y_portal_usan_la_misma_cabecera():
     for cabecera in (cabecera_admin, cabecera_portal):
         assert "orq-header-inner" in cabecera
         assert "orq-petala" in cabecera
-        assert "Orquídea" in cabecera
+        assert "ACETATO" in cabecera
         assert "orq-nav-escritorio" in cabecera
         assert "orq-header-acciones" in cabecera
         assert "orq-hamburguesa" in cabecera

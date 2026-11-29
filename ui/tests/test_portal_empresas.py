@@ -73,6 +73,14 @@ def sesion_portal(monkeypatch):
     return almacen
 
 
+def test_enlace_ver_factura_usa_el_id_de_la_fila():
+    """Vue no interpola dentro de href: el enlace debe unir el valor con :href."""
+    assert "{{ props.value }}" not in facturas.ACCION_FILA
+    assert ":href=\"'/portal/factura-detalle?factura_id=' + props.value\"" in (
+        facturas.ACCION_FILA
+    )
+
+
 def test_token_viaja_en_privadas_y_no_en_publicas():
     vistos: dict[str, dict[str, str | None]] = {"privada": {}, "publica": {}}
 
@@ -345,7 +353,7 @@ async def test_panel_muestra_solo_lo_que_devuelve_el_backend(monkeypatch, sesion
 
     async with user_simulation(root=inicio.pagina_inicio) as user:
         await user.open("/")
-        await user.should_see("Orquídea")
+        await user.should_see("ACETATO")
         await user.should_see("Total facturado")
         await user.should_see("FAC-2026-0009")
         await user.should_see("Recomendaciones para tu empresa")
@@ -355,6 +363,61 @@ async def test_panel_muestra_solo_lo_que_devuelve_el_backend(monkeypatch, sesion
     assert any(ruta.endswith("/historial") for ruta in rutas)
     assert any(ruta.endswith("/pedidos") for ruta in rutas)
     assert any(ruta.endswith("/productos") for ruta in rutas)
+
+
+@pytest.mark.anyio
+async def test_panel_usa_recomendaciones_de_arranque_y_anade_al_pedido(
+    monkeypatch, sesion_portal
+):
+    carrito: list[dict[str, Any]] = []
+
+    class SesionFalsa:
+        pass
+
+    sesion_falsa = SesionFalsa()
+    sesion_falsa.carrito = carrito
+    monkeypatch.setattr(inicio, "sesion", sesion_falsa)
+    api = ApiFalsa(
+        {
+            "/historial": {"items": []},
+            "/pedidos": {"items": []},
+            "/productos": [],
+            "/recomendaciones": {
+                "titulo": "Recomendado para empezar",
+                "es_arranque": True,
+                "recomendaciones": [
+                    {
+                        "producto_id": 2,
+                        "nombre": "Producto del sector",
+                        "precio_caja": "10.00",
+                        "precio_unidad": "1.00",
+                        "unidades_por_caja": 10,
+                        "razon": "Lo piden 3 de 4 empresas de tecnología",
+                        "origen": "sector",
+                    }
+                ],
+            },
+        }
+    )
+    monkeypatch.setattr(auth, "cliente_portal", lambda: api)
+
+    async with user_simulation(root=inicio.pagina_inicio) as user:
+        await user.open("/")
+        await user.should_see("Recomendado para empezar")
+        await user.should_see("Lo piden 3 de 4 empresas de tecnología")
+        await user.should_see("sector")
+        await user.should_see("Añadir al carrito")
+        user.find(kind=ui.button, content="Añadir al carrito").click()
+        await user.should_see("Añadido al pedido.")
+
+    ruta, parametros = next(
+        (ruta, kwargs)
+        for ruta, kwargs in api.llamadas
+        if ruta.endswith("/recomendaciones")
+    )
+    assert ruta == "/api/v1/empresas/7/recomendaciones"
+    assert parametros["params"]["n"] == 5
+    assert carrito[0]["producto_id"] == 2
 
 
 @pytest.mark.anyio
@@ -435,8 +498,15 @@ async def test_compra_confirma_y_lleva_a_la_factura(monkeypatch, sesion_portal):
 
     destinos: list[str] = []
     vistos: dict[str, Any] = {}
+    api = ApiFalsa()
+    llamadas_cliente: list[int] = []
+
+    def cliente_portal():
+        llamadas_cliente.append(1)
+        return api
+
     monkeypatch.setattr(portal_carrito, "sesion", SesionFalsa())
-    monkeypatch.setattr(auth, "cliente_portal", lambda: ApiFalsa())
+    monkeypatch.setattr(auth, "cliente_portal", cliente_portal)
     monkeypatch.setattr(ui.navigate, "to", lambda destino: destinos.append(destino))
     monkeypatch.setattr(
         portal_carrito,
@@ -458,7 +528,8 @@ async def test_compra_confirma_y_lleva_a_la_factura(monkeypatch, sesion_portal):
         },
     )
 
-    def falso_comprar(api, lineas, clave):
+    def falso_comprar(api_recibida, lineas, clave):
+        assert api_recibida is api
         vistos["lineas"] = lineas
         vistos["clave"] = clave
         return {
@@ -479,6 +550,7 @@ async def test_compra_confirma_y_lleva_a_la_factura(monkeypatch, sesion_portal):
 
     assert vistos["lineas"][0]["producto_id"] == 2
     assert vistos["clave"]
+    assert len(llamadas_cliente) == 1
     assert carrito == []
     assert destinos and destinos[0].startswith("/portal/compra-exitosa?")
     assert "factura_id=8" in destinos[0]

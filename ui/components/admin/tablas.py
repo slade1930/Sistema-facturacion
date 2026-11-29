@@ -4,7 +4,7 @@ from typing import Any
 
 from nicegui import ui
 
-from components.admin.formato import dinero, fecha, texto
+from components.admin.formato import dinero, fecha, fecha_hora, texto
 from components.shared import estado_vacio
 
 
@@ -15,9 +15,26 @@ def _valor(fila: dict[str, Any], columna: dict[str, Any]) -> str:
         return "—"
     if columna.get("dinero"):
         return dinero(dato)
+    if columna.get("hora"):
+        return fecha_hora(dato)
     if columna.get("fecha"):
         return fecha(dato)
     return texto(dato)
+
+
+def _hacer_desplazable_teclado(tabla: Any) -> None:
+    """La región con desplazamiento horizontal debe ser alcanzable por teclado."""
+    try:
+        ui.run_javascript(
+            "let intentos = 0;"
+            "const espera = setInterval(() => {"
+            "const regiones = document.querySelectorAll('.q-table__middle:not([tabindex])');"
+            "regiones.forEach((region) => region.setAttribute('tabindex', '0'));"
+            "if (regiones.length || ++intentos > 50) clearInterval(espera);"
+            "}, 100)"
+        )
+    except Exception:
+        pass
 
 
 def tabla_admin(
@@ -36,7 +53,11 @@ def tabla_admin(
         return None
 
     columnas_limp = [
-        {clave: valor for clave, valor in columna.items() if clave != "dinero" and clave != "fecha"}
+        {
+            clave: valor
+            for clave, valor in columna.items()
+            if clave not in ("dinero", "fecha", "hora")
+        }
         for columna in columnas
     ]
     visibles = []
@@ -53,6 +74,7 @@ def tabla_admin(
         .props("sticky-header")
         .classes("orq-tabla orq-admin-tabla w-full")
     )
+    _hacer_desplazable_teclado(tabla)
 
     with ui.element("div").classes("orq-lista-movil w-full"):
         for fila in visibles:

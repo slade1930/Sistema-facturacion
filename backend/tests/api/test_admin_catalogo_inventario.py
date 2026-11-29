@@ -90,7 +90,8 @@ def test_admin_categorias_con_sector_y_total_de_productos(client):
     assert actualizada.json()["sector"] == "turismo"
 
     por_sector = client.get(
-        "/api/v1/admin/catalogo/categorias", params={"sector": "turismo"}
+        "/api/v1/admin/catalogo/categorias",
+        params={"sector": "turismo", "busqueda": "Admin Renombrada"},
     )
     assert por_sector.status_code == 200, por_sector.text
     assert por_sector.json()["total"] == 1

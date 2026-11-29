@@ -3,7 +3,8 @@ import os
 import pytest
 from sqlalchemy import text
 
-from app.db.session import URL_POR_DEFECTO, get_engine
+from app.core.config import settings
+from app.db.session import get_engine
 
 
 @pytest.mark.integration
@@ -13,5 +14,5 @@ def test_conexion_postgres():
         assert conexion.execute(text("SELECT 1")).scalar_one() == 1
 
 
-def test_url_por_defecto_esta_definida():
-    assert URL_POR_DEFECTO.startswith("postgresql+psycopg://")
+def test_url_de_la_base_viene_del_entorno():
+    assert settings.DATABASE_URL.startswith("postgresql+psycopg://")

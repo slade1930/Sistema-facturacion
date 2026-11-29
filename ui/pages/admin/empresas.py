@@ -106,6 +106,12 @@ def cambiar_estado(
     )
 
 
+def cambiar_sector(api: Any, empresa_id: int, sector: str) -> dict[str, Any]:
+    return api.put(
+        f"/api/v1/admin/empresas/{empresa_id}/sector", json={"sector": sector}
+    )
+
+
 def _sector(valor: Any) -> str:
     clave = str(valor or "")
     return SECTORES_ADMIN.get(clave, clave or "—")
@@ -151,7 +157,11 @@ async def pagina_empresas_admin() -> None:
     with ui.row().classes("orq-admin-acciones w-full items-end"):
         elegida = selector_orquidea("Empresa", {}, buscar=True)
         motivo = campo_orquidea("Motivo del cambio", placeholder="Opcional")
+        sector_edicion = selector_orquidea(
+            "Sector de la empresa", SECTORES_ADMIN, value=None, buscar=False
+        )
         boton_orquidea("Ver detalle", lambda: _ver_detalle())
+        boton_orquidea("Guardar sector", lambda: _guardar_sector(), variante="secundario")
         boton_orquidea("Suspender", lambda: _confirmar_estado(False))
         boton_orquidea("Activar", lambda: _confirmar_estado(True), variante="secundario")
 
@@ -244,11 +254,13 @@ async def pagina_empresas_admin() -> None:
                 "orq-error"
             )
             return
+        sector_edicion.value = str(detalle.get("sector") or "") or None
+        sector_edicion.update()
         with detalle_zone:
             with ui.element("section").classes("orq-admin-bloque w-full"):
                 ui.label(
                     f"{texto(detalle.get('nombre_empresa'))} · {texto(detalle.get('ruc'))}"
-                ).classes("orq-titulo")
+                ).classes("acetato-titulo-seccion")
                 ui.label(
                     f"Sector: {_sector(detalle.get('sector'))} · "
                     f"Registro: {fecha(detalle.get('fecha_registro'))}"
@@ -310,7 +322,34 @@ async def pagina_empresas_admin() -> None:
         cargar()
         _ver_detalle()
 
+    def _guardar_sector() -> None:
+        if not _elegir() or not sector_edicion.value:
+            ui.notify("Elige una empresa y un sector.", type="warning")
+            return
+        mensajes.clear()
+        try:
+            cambiar_sector(
+                cliente_admin(), int(seleccion["id"]), str(sector_edicion.value)
+            )
+        except ErrorApi as error:
+            mostrar_error(mensajes, error)
+            return
+        except Exception:
+            ui.label("No pudimos guardar el sector. Inténtalo de nuevo.").classes(
+                "orq-error"
+            )
+            return
+        ui.notify("Sector actualizado.")
+        cargar()
+        _ver_detalle()
+
     cargar()
 
 
-__all__ = ["cambiar_estado", "listar_empresas", "obtener_empresa", "pagina_empresas_admin"]
+__all__ = [
+    "cambiar_estado",
+    "cambiar_sector",
+    "listar_empresas",
+    "obtener_empresa",
+    "pagina_empresas_admin",
+]

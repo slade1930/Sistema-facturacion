@@ -1,10 +1,10 @@
 """Portal de la empresa sobre la cabecera ORQUÍDEA compartida; etapa B."""
 
 import asyncio
+from html import escape
 
 from nicegui import ui
 
-from components.forms import boton_orquidea
 from components.sesion import (
     ACCION_PEDIDO,
     RUTAS_PORTAL,
@@ -58,15 +58,12 @@ def montar_portal(titulo: str, *, ruta_activa: str = "") -> None:
             prefijo="orq-portal",
         ),
         sanitize=False,
-    ).classes("orq-header orq-header-fijo w-full")
-
-    with ui.row().classes("orq-barra-acciones w-full"):
-        if nombre:
-            ui.label(f"Empresa: {nombre}").classes("orq-bloque-ayuda")
-        boton_orquidea("Salir", salir, variante="texto")
+    ).classes("acetato-barra orq-header-fijo w-full")
 
     with ui.element("section").classes("orq-encabezado-pagina w-full"):
-        ui.label(titulo).classes("orq-titulo")
+        ui.html(
+            f'<h1 class="orq-titulo acetato-titulo">{escape(titulo)}</h1>', sanitize=False
+        )
 
 
 __all__ = ["SECCIONES", "montar_portal", "salir"]
