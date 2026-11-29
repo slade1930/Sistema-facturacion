@@ -47,5 +47,13 @@ Los endpoints de ML **ya tienen lógica real** conectada al router principal:
 *   **`auditoria.py`**: Registro de las acciones realizadas por los usuarios.
 
 ## 6. Módulo de Portal de Empresas (`/empresa`)
-*   **`compras.py`**: Carrito y realización de compras por parte de las empresas.
-*   **`catalogo.py`**, **`facturas.py`**, **`pedidos.py`** y **`panel.py`**: Funciones específicas para que las empresas gestionen sus propios datos.
+Archivos ubicados en `endpoints/empresa/` (Requieren autenticación de rol "empresa"):
+
+*   **`compras.py`**: 
+    *   `POST /compras`: Procesa una compra completa. Valida el stock, genera el pedido (`pedido_b2b`), la factura (`factura`) y descuenta el inventario en una sola transacción. Utiliza una `clave_idempotencia` para evitar cobros duplicados si el usuario hace doble clic.
+*   **`catalogo.py`**: `GET` para consultar los productos disponibles filtrados por el sector de la empresa.
+*   **`facturas.py`**: `GET` para que la empresa vea su propio historial de facturas y descargar los PDFs.
+*   **`pedidos.py`**: `GET` para consultar los pedidos que ha realizado la empresa.
+*   **`panel.py`**: `GET` para obtener los datos de resumen del panel principal de la empresa.
+*   **`recomendaciones.py`**: 
+    *   `GET /empresas/{empresa_id}/recomendaciones`: Devuelve productos recomendados para la empresa. Usa el servicio `recomendaciones_frio.py` (si la empresa es nueva, recomienda los más populares o del sector). Permite excluir los productos que ya están en el carrito enviando `producto_ids`.
