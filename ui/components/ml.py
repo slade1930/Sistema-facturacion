@@ -11,12 +11,12 @@ from typing import Any, Iterable
 
 from nicegui import ui
 
-from components.acetato import (
-    estado_vacio,
-    grafico,
-    kpi,
-    panel_vidrio,
-    tabla_datos,
+from components.acetato import grafico, kpi, tabla_datos
+from components.dashboard import (
+    badge_texto,
+    estado_vacio_dashboard,
+    kpi as kpi_dashboard,
+    tarjeta,
 )
 
 VACIO = "—"
@@ -185,8 +185,10 @@ def rotulo_modelo(
 
 def sin_evaluar(mensaje: str, *, titulo: str = "Sin predicción") -> None:
     """Estado no disponible o vacío, siempre con una acción concreta."""
-    with panel_vidrio(titulo=titulo):
-        estado_vacio(mensaje, "Vuelve a mirar cuando haya más datos.")
+    with tarjeta(titulo, "Sugerencia automática", columna=12):
+        estado_vacio_dashboard(
+            mensaje, "Vuelve a mirar cuando haya más datos.", icono="psychology"
+        )
 
 
 def cargando(contenedor: Any, filas: int = 4) -> None:
@@ -201,22 +203,34 @@ def pintar_pronostico(resultado: Any, *, titulo: str = "Pronóstico") -> None:
     """Curva y cifras del pronóstico; solo usa valores válidos del backend."""
     series = series_de(resultado)
     if not series:
-        estado_vacio(
+        estado_vacio_dashboard(
             "Todavía no hay periodos proyectados.",
             "Prueba con otro horizonte o vuelve a mirar más tarde.",
+            icono="show_chart",
         )
         return
 
-    with ui.column().classes("w-full gap-3"):
-        with ui.row().classes("acetato-paneles-grid w-full"):
-            kpi("Periodos proyectados", len(series), decimales=0)
-            kpi("Último valor estimado", series[-1]["valor"], dinero=True)
-        with panel_vidrio(titulo=titulo, ayuda="Sugerencia automática"):
-            grafico(
-                [{"fecha": punto["periodo"], "total": punto["valor"]} for punto in series],
-                titulo=titulo,
-            )
-            tabla_datos(
+    with ui.element("div").classes("db-grilla w-full"):
+        kpi_dashboard(
+            "Periodos proyectados",
+            len(series),
+            icono="calendar_month",
+            pie="Según el horizonte elegido",
+            mostrar_variacion=False,
+        )
+        kpi_dashboard(
+            "Último valor estimado",
+            numero_seguro(series[-1]["valor"]),
+            icono="trending_up",
+            pie="Sugerencia automática",
+            mostrar_variacion=False,
+        )
+    with tarjeta(titulo, "Sugerencia automática", columna=12):
+        grafico(
+            [{"fecha": punto["periodo"], "total": punto["valor"]} for punto in series],
+            titulo=titulo,
+        )
+        tabla_datos(
                 [
                     {
                         "name": "periodo",
@@ -263,24 +277,27 @@ def _resumen_dato(dato: Any) -> str:
 def pintar_respuesta_asistente(resultado: Any, *, titulo: str = "Respuesta") -> None:
     """Respuesta del asistente sin volcar datos ajenos ni valores inválidos."""
     if not isinstance(resultado, dict):
-        estado_vacio(
+        estado_vacio_dashboard(
             "Todavía no hay una respuesta para mostrar.",
             "Escribe una pregunta sobre tus pedidos o tus facturas.",
+            icono="chat",
         )
         return
     respuesta = texto_seguro(resultado.get("respuesta"), "")
     if not respuesta:
-        estado_vacio(
+        estado_vacio_dashboard(
             "Todavía no hay una respuesta para mostrar.",
             "Prueba con una pregunta más concreta.",
+            icono="chat",
         )
         return
 
-    with panel_vidrio(titulo=titulo, ayuda="Sugerencia automática"):
+    with tarjeta(titulo, "Sugerencia automática", columna=12):
         ui.label(respuesta).classes("orq-dato-valor acetato-asistente-respuesta w-full")
         intencion = texto_seguro(resultado.get("intencion"), "")
         if intencion:
             ui.label(f"Intención: {intencion}").classes("acetato-ayuda")
+            badge_texto(intencion, tono="info", icono="psychology")
         confianza = resultado.get("confianza")
         if es_numero(confianza):
             kpi("Confianza", confianza, decimales=2)

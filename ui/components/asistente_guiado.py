@@ -12,7 +12,8 @@ from typing import Any, Callable
 
 from nicegui import app, ui
 
-from components.acetato import estado_cargando, estado_vacio, panel_vidrio, tabla_datos
+from components.acetato import estado_cargando, tabla_datos
+from components.dashboard import badge_texto, estado_vacio_dashboard, tarjeta
 from components.forms import boton_orquidea, mostrar_error, selector_orquidea
 from components.ml import (
     ALIAS_ASISTENTE,
@@ -362,21 +363,21 @@ async def montar_asistente_guiado(
     ui.label(
         "Elige una pregunta y ajusta los filtros con los selectores. "
         "La respuesta usa solo los datos autorizados para tu rol."
-    ).classes("acetato-ayuda w-full")
+    ).classes("db-card__subtitulo w-full")
 
-    with panel_vidrio(
-        titulo="Preguntas sugeridas", ayuda="Seis intenciones, con ejemplos frecuentes."
+    with tarjeta(
+        "Preguntas sugeridas", "Seis intenciones, con ejemplos frecuentes.", columna=12
     ):
         categorias: dict[str, list[dict[str, Any]]] = {}
         for pregunta in preguntas_para(rol):
             categorias.setdefault(pregunta["categoria"], []).append(pregunta)
         for nombre, items in categorias.items():
             with ui.element("section").classes("w-full acetato-asistente-grupo"):
-                ui.label(nombre).classes("acetato-titulo acetato-asistente-categoria")
+                ui.label(nombre).classes("db-card__titulo acetato-asistente-categoria")
                 with ui.row().classes("w-full flex-wrap gap-2"):
                     for pregunta in items:
                         with ui.element("article").classes(
-                            "acetato-asistente-tarjeta w-full"
+                            "acetato-asistente-tarjeta db-card db-card--interactiva w-full"
                         ):
                             boton = boton_orquidea(
                                 pregunta["etiqueta"],
@@ -386,10 +387,10 @@ async def montar_asistente_guiado(
                             boton.classes("acetato-asistente-pregunta w-full")
                             boton.props('type="button" data-acetato-pregunta')
                             botones[pregunta["clave"]] = boton
-                            ui.label(pregunta["ayuda"]).classes("acetato-ayuda")
+                            ui.label(pregunta["ayuda"]).classes("db-card__subtitulo")
 
-    with panel_vidrio(
-        titulo="Ajusta tu pregunta", ayuda="Parámetros cerrados, sin texto libre."
+    with tarjeta(
+        "Ajusta tu pregunta", "Parámetros cerrados, sin texto libre.", columna=12
     ):
         empresa: Any = None
         if rol == ROL_ADMIN:
@@ -407,15 +408,15 @@ async def montar_asistente_guiado(
 
     respuesta_zone = ui.column().classes("w-full")
     with respuesta_zone:
-        estado_vacio(
+        estado_vacio_dashboard(
             "Elige una pregunta y pulsa Consultar para ver una respuesta.",
             "Los resultados se muestran con su fuente y sus datos.",
         )
 
     historial_zone = ui.column().classes("w-full")
-    ui.label("Consultas recientes").classes("acetato-titulo")
+    ui.label("Consultas recientes").classes("db-card__titulo")
     with historial_zone:
-        estado_vacio("Todavía no hay consultas recientes.", "")
+        estado_vacio_dashboard("Todavía no hay consultas recientes.", "")
 
     def resaltar() -> None:
         for clave, boton in botones.items():
@@ -451,7 +452,7 @@ async def montar_asistente_guiado(
             return
         with selectores_zone:
             if not opciones_ui["cargadas"]:
-                estado_vacio(
+                estado_vacio_dashboard(
                     "Las opciones del catálogo no están disponibles.",
                     "Puedes consultar igual; vuelve a intentarlo en unos momentos.",
                 )
@@ -492,14 +493,14 @@ async def montar_asistente_guiado(
         recientes = leer_recientes(rol)
         with historial_zone:
             if not recientes:
-                estado_vacio("Todavía no hay consultas recientes.", "")
+                estado_vacio_dashboard("Todavía no hay consultas recientes.", "")
                 return
             for entrada in recientes:
                 with ui.row().classes(
                     "acetato-asistente-reciente w-full items-center justify-between gap-2"
                 ):
                     ui.label(str(entrada.get("etiqueta") or "Consulta")).classes(
-                        "acetato-ayuda"
+                        "db-card__subtitulo"
                     )
                     boton_orquidea(
                         "Repetir",
@@ -600,7 +601,12 @@ async def montar_asistente_guiado(
             ui.label(
                 f"Entendí tu pregunta como: "
                 f"{ETIQUETAS_INTENCION.get(intencion, intencion)}"
-            ).classes("acetato-asistente-entendido w-full")
+            ).classes("acetato-asistente-entendido db-card__subtitulo w-full")
+            badge_texto(
+                ETIQUETAS_INTENCION.get(intencion, intencion),
+                tono="info",
+                icono="psychology",
+            )
             limpio = dict(resultado) if isinstance(resultado, dict) else {}
             # Ya mostramos la intención en español; no repetimos el valor crudo.
             limpio.pop("intencion", None)

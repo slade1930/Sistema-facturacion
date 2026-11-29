@@ -2,7 +2,8 @@
 
 La revisión ya no recarga la bandeja: el botón muestra su propio indicador,
 se confirma con una nota opcional y la fila se actualiza con la respuesta real
-del backend (quién y cuándo).
+del backend (quién y cuándo). La capa visual usa el sistema de dashboards; las
+rutas, los filtros y las exportaciones siguen siendo los mismos.
 """
 
 import asyncio
@@ -11,14 +12,22 @@ from typing import Any
 
 from nicegui import ui
 
-from components.acetato import estado_cargando, estado_vacio, panel_vidrio
 from components.admin import (
     cliente_admin,
     conectar_sesion,
     exigir_admin,
     fecha_hora,
-    montar_admin,
-    tabla_admin,
+)
+from components.dashboard import (
+    badge_estado,
+    columna,
+    dashboard,
+    esqueleto_dashboard,
+    estado_vacio_dashboard,
+    kpi,
+    sello_evaluado,
+    tabla_dashboard,
+    tarjeta,
 )
 from components.forms import boton_orquidea, mostrar_error, selector_orquidea
 from components.ml import (
@@ -60,6 +69,20 @@ COLUMNAS = (
     {"name": "revision_estado", "label": "Revisión", "field": "revision_estado", "align": "left"},
     {"name": "revisado_por", "label": "Revisado por", "field": "revisado_por", "align": "left"},
     {"name": "revisado_en", "label": "Revisado en", "field": "revisado_en", "align": "left"},
+)
+
+# Mismas diez columnas, con el formato local del sistema de diseño.
+COLUMNAS_VISUAL = (
+    columna("numero_serie", "Número"),
+    columna("fecha", "Fecha factura", tipo="fecha"),
+    columna("cliente_nombre", "Cliente"),
+    columna("total", "Total", tipo="moneda", alineacion="right"),
+    columna("puntaje_anomalia", "Puntaje", tipo="decimal", alineacion="right"),
+    columna("motivo_anomalia", "Motivo"),
+    columna("estado_contable", "Estado contable"),
+    columna("revision_estado", "Revisión"),
+    columna("revisado_por", "Revisado por"),
+    columna("revisado_en", "Revisado en"),
 )
 
 ETIQUETAS_ACCION = {
@@ -141,313 +164,395 @@ async def pagina_anomalias() -> None:
     await conectar_sesion()
     if not exigir_admin():
         return
-    montar_admin("Anomalías sugeridas", ruta_activa="/admin/ml/anomalias")
     api = cliente_admin()
     cliente_ui = ui.context.client
-    ui.label(
-        "Facturas que el modelo sugiere revisar. La decisión contable sigue siendo tuya."
-    ).classes("acetato-ayuda w-full")
 
-    filtros = ui.row().classes("orq-filtros w-full items-end flex-wrap")
-    with filtros:
-        estado_revision = selector_orquidea(
-            "Revisión", ESTADOS_REVISION, value="", buscar=False
-        )
-        solo_sugerencias = selector_orquidea(
-            "Alcance", SOLO_SUGERENCIAS, value="true", buscar=False
-        )
-        por_pagina = selector_orquidea(
-            "Por página", dict(LIMITES), value="20", buscar=False
-        )
-
-    with ui.row().classes("w-full orq-admin-acciones flex-wrap"):
-        boton_orquidea("Buscar", lambda: asyncio.create_task(cargar()))
-        boton_orquidea(
-            "Descargar CSV",
-            lambda: asyncio.create_task(descargar("csv")),
-            variante="secundario",
-        )
-        boton_orquidea(
-            "Descargar PDF",
-            lambda: asyncio.create_task(descargar("pdf")),
-            variante="secundario",
-        )
-
-    rotulo_zone = ui.column().classes("w-full")
-    tabla_zone = ui.column().classes("w-full")
-    panel_zone = ui.column().classes("w-full")
-    pie = ui.row().classes("orq-paginacion w-full items-center")
-    with tabla_zone:
-        estado_cargando(5)
-
-    desplazamiento = {"valor": 0}
-    estado_ui: dict[str, Any] = {"items": [], "ocupados": set(), "etiquetas": {}}
-    pendiente: dict[str, Any] = {"factura_id": None, "accion": "", "botones": []}
-
-    with ui.dialog() as dialogo, ui.card():
-        ui.label("Confirmar revisión").classes("orq-titulo")
-        ui.label(
-            "Solo se registra tu decisión; el estado contable de la factura no cambia."
-        ).classes("acetato-ayuda")
-        nota = ui.input("Nota (opcional)").props("stack-label").classes("orq-campo")
-        with ui.row().classes("w-full justify-end gap-2"):
-            boton_orquidea("Cancelar", dialogo.close, variante="secundario")
-            boton_orquidea(
-                "Confirmar revisión",
-                lambda: asyncio.create_task(confirmar_revision()),
-            )
-
-    async def descargar(formato: str) -> None:
-        try:
-            contenido = await asyncio.to_thread(exportar, api, formato)
-        except Exception:
-            with cliente_ui:
-                ui.notify("No se pudo preparar la descarga.", type="warning")
-            return
-        with cliente_ui:
-            if isinstance(contenido, (bytes, bytearray)):
-                ui.download(bytes(contenido), f"anomalias.{formato}")
-            else:
-                ui.notify("No se pudo preparar la descarga.", type="warning")
-
-    def pintar_tabla() -> None:
-        tabla_zone.clear()
-        with tabla_zone:
-            if not estado_ui["items"]:
-                estado_vacio(
-                    "No hay anomalías con estos filtros.",
-                    "Prueba con otro estado de revisión o vuelve a mirar más tarde.",
-                )
-                return
-            tabla_admin(
-                list(COLUMNAS),
-                [fila_visible(item) for item in estado_ui["items"]],
-                row_key="numero_serie",
-            )
-
-    def abrir_dialogo(
-        factura_id: int, accion: str, botones: list[Any]
-    ) -> None:
-        if factura_id in estado_ui["ocupados"]:
-            return  # doble clic: una sola revisión por factura
-        pendiente.update(
-            factura_id=factura_id, accion=accion, botones=botones
-        )
-        nota.value = ""
-        dialogo.open()
-
-    async def confirmar_revision() -> None:
-        dialogo.close()
-        await aplicar_revision(
-            pendiente["factura_id"],
-            pendiente["accion"],
-            str(nota.value or ""),
-            pendiente["botones"],
-        )
-
-    async def aplicar_revision(
-        factura_id: int, accion: str, texto_nota: str, botones: list[Any]
-    ) -> None:
-        if factura_id in estado_ui["ocupados"]:
-            return
-        estado_ui["ocupados"].add(factura_id)
-        for boton in botones:
-            boton.disable()
-            boton.props("loading")
-        try:
-            actualizado = await asyncio.to_thread(
-                revisar, api, factura_id, accion, texto_nota or None
-            )
-        except ErrorApi as error:
-            with cliente_ui:
-                if error.status_code == 404:
-                    ui.notify(
-                        "Esa factura ya no existe. Actualiza la bandeja.",
-                        type="negative",
+    with dashboard(
+        "Anomalías sugeridas",
+        ruta_activa="/admin/ml/anomalias",
+        subtitulo="Facturas que el modelo sugiere revisar. La decisión contable sigue siendo tuya.",
+        migas=(("Panel", "/admin/panel"), ("ML", "/admin/ml"), ("Anomalías", None)),
+        rol="admin",
+    ):
+        with ui.element("div").classes("db-ml w-full"):
+            mensajes = ui.element("div").classes("w-full")
+            with tarjeta("Filtros", columna=12):
+                with ui.row().classes("orq-filtros w-full items-end flex-wrap"):
+                    estado_revision = selector_orquidea(
+                        "Revisión", ESTADOS_REVISION, value="", buscar=False
                     )
-                elif error.status_code == 403:
-                    ui.notify(
-                        "No tienes permiso para revisar esta factura.",
-                        type="negative",
+                    solo_sugerencias = selector_orquidea(
+                        "Alcance", SOLO_SUGERENCIAS, value="true", buscar=False
                     )
-                else:
-                    ui.notify(
-                        "No se pudo guardar la revisión. Intenta de nuevo.",
-                        type="warning",
+                    por_pagina = selector_orquidea(
+                        "Por página", dict(LIMITES), value="20", buscar=False
                     )
-            return
-        except Exception:
-            with cliente_ui:
-                ui.notify(
-                    "No se pudo guardar la revisión. Intenta de nuevo.",
-                    type="warning",
-                )
-            return
-        finally:
-            estado_ui["ocupados"].discard(factura_id)
-            for boton in botones:
-                boton.enable()
-                boton.props("loading: false")
 
-        items = list(estado_ui["items"])
-        for indice, item in enumerate(items):
-            try:
-                if int(item.get("factura_id") or 0) == factura_id:
-                    if isinstance(actualizado, dict):
-                        items[indice] = actualizado
-                    break
-            except (TypeError, ValueError):
-                continue
-        if str(estado_revision.value or "") == "pendiente":
-            items = [
-                item
-                for item in items
-                if not (
-                    isinstance(item.get("revision"), dict)
+            with ui.row().classes("w-full orq-admin-acciones flex-wrap"):
+                boton_orquidea("Buscar", lambda: asyncio.create_task(cargar()))
+                boton_orquidea(
+                    "Descargar CSV",
+                    lambda: asyncio.create_task(descargar("csv")),
+                    variante="secundario",
+                ).props("icon=download")
+                boton_orquidea(
+                    "Descargar PDF",
+                    lambda: asyncio.create_task(descargar("pdf")),
+                    variante="secundario",
+                ).props("icon=picture_as_pdf")
+
+            cifras_zone = ui.element("div").classes("db-grilla w-full")
+            rotulo_zone = ui.element("div").classes("w-full")
+            tabla_zone = ui.element("div").classes("w-full")
+            panel_zone = ui.element("div").classes("w-full")
+            pie = ui.row().classes("orq-paginacion w-full items-center")
+            with tabla_zone:
+                esqueleto_dashboard(1)
+
+            desplazamiento = {"valor": 0}
+            estado_ui: dict[str, Any] = {"items": [], "ocupados": set(), "etiquetas": {}}
+            pendiente: dict[str, Any] = {"factura_id": None, "accion": "", "botones": []}
+
+            with ui.dialog() as dialogo, ui.card().classes("db-card w-full max-w-md"):
+                ui.label("Confirmar revisión").classes("db-card__titulo")
+                ui.label(
+                    "Solo se registra tu decisión; el estado contable de la factura no cambia."
+                ).classes("db-card__subtitulo")
+                nota = ui.input("Nota (opcional)").props("stack-label").classes("orq-campo")
+                with ui.row().classes("w-full justify-end gap-2"):
+                    boton_orquidea("Cancelar", dialogo.close, variante="secundario")
+                    boton_orquidea(
+                        "Confirmar revisión",
+                        lambda: asyncio.create_task(confirmar_revision()),
+                    )
+
+            async def descargar(formato: str) -> None:
+                try:
+                    contenido = await asyncio.to_thread(exportar, api, formato)
+                except Exception:
+                    with cliente_ui:
+                        ui.notify("No se pudo preparar la descarga.", type="warning")
+                    return
+                with cliente_ui:
+                    if isinstance(contenido, (bytes, bytearray)):
+                        ui.download(bytes(contenido), f"anomalias.{formato}")
+                    else:
+                        ui.notify("No se pudo preparar la descarga.", type="warning")
+
+            def pintar_cifras() -> None:
+                items = list(estado_ui["items"])
+                revisadas = sum(
+                    1
+                    for item in items
+                    if isinstance(item.get("revision"), dict)
                     and item["revision"].get("estado")
                 )
-            ]
-        estado_ui["items"] = items
-        pintar_tabla()
-        etiqueta = estado_ui["etiquetas"].get(factura_id)
-        if etiqueta is not None:
-            etiqueta.text = resumen_revision(
-                next(
-                    (
+                escaladas = sum(
+                    1
+                    for item in items
+                    if isinstance(item.get("revision"), dict)
+                    and item["revision"].get("estado") == "escalada"
+                )
+                cifras_zone.clear()
+                with cifras_zone:
+                    kpi(
+                        "Facturas en la página",
+                        len(items),
+                        icono="receipt_long",
+                        pie="Según los filtros",
+                        mostrar_variacion=False,
+                    )
+                    kpi(
+                        "Sin revisar",
+                        len(items) - revisadas,
+                        icono="fact_check",
+                        pie="En la página actual",
+                        mostrar_variacion=False,
+                    )
+                    kpi(
+                        "Revisadas",
+                        revisadas,
+                        icono="verified",
+                        pie="Registradas por el equipo",
+                        mostrar_variacion=False,
+                    )
+                    kpi(
+                        "Escaladas",
+                        escaladas,
+                        icono="priority_high",
+                        pie="En la página actual",
+                        mostrar_variacion=False,
+                    )
+
+            def pintar_tabla() -> None:
+                tabla_zone.clear()
+                with tabla_zone, tarjeta("Bandeja de anomalías", columna=12):
+                    if not estado_ui["items"]:
+                        estado_vacio_dashboard(
+                            "No hay anomalías con estos filtros.",
+                            "Prueba con otro estado de revisión o vuelve a mirar más tarde.",
+                            icono="report_problem",
+                        )
+                        return
+                    tabla_dashboard(
+                        [fila_visible(item) for item in estado_ui["items"]],
+                        COLUMNAS_VISUAL,
+                        row_key="numero_serie",
+                        pagination=int(por_pagina.value or 20),
+                    )
+
+            def abrir_dialogo(
+                factura_id: int, accion: str, botones: list[Any]
+            ) -> None:
+                if factura_id in estado_ui["ocupados"]:
+                    return  # doble clic: una sola revisión por factura
+                pendiente.update(
+                    factura_id=factura_id, accion=accion, botones=botones
+                )
+                nota.value = ""
+                dialogo.open()
+
+            async def confirmar_revision() -> None:
+                dialogo.close()
+                await aplicar_revision(
+                    pendiente["factura_id"],
+                    pendiente["accion"],
+                    str(nota.value or ""),
+                    pendiente["botones"],
+                )
+
+            async def aplicar_revision(
+                factura_id: int, accion: str, texto_nota: str, botones: list[Any]
+            ) -> None:
+                if factura_id in estado_ui["ocupados"]:
+                    return
+                estado_ui["ocupados"].add(factura_id)
+                for boton in botones:
+                    boton.disable()
+                    boton.props("loading")
+                try:
+                    actualizado = await asyncio.to_thread(
+                        revisar, api, factura_id, accion, texto_nota or None
+                    )
+                except ErrorApi as error:
+                    with cliente_ui:
+                        if error.status_code == 404:
+                            ui.notify(
+                                "Esa factura ya no existe. Actualiza la bandeja.",
+                                type="negative",
+                            )
+                        elif error.status_code == 403:
+                            ui.notify(
+                                "No tienes permiso para revisar esta factura.",
+                                type="negative",
+                            )
+                        else:
+                            ui.notify(
+                                "No se pudo guardar la revisión. Intenta de nuevo.",
+                                type="warning",
+                            )
+                    return
+                except Exception:
+                    with cliente_ui:
+                        ui.notify(
+                            "No se pudo guardar la revisión. Intenta de nuevo.",
+                            type="warning",
+                        )
+                    return
+                finally:
+                    estado_ui["ocupados"].discard(factura_id)
+                    for boton in botones:
+                        boton.enable()
+                        boton.props("loading: false")
+
+                items = list(estado_ui["items"])
+                for indice, item in enumerate(items):
+                    try:
+                        if int(item.get("factura_id") or 0) == factura_id:
+                            if isinstance(actualizado, dict):
+                                items[indice] = actualizado
+                            break
+                    except (TypeError, ValueError):
+                        continue
+                if str(estado_revision.value or "") == "pendiente":
+                    items = [
                         item
                         for item in items
-                        if int(item.get("factura_id") or 0) == factura_id
-                    ),
-                    {
-                        "revision": {
-                            "estado": accion,
-                            "nombre_usuario": "tú",
-                            "fecha": datetime.now(timezone.utc).isoformat(),
-                        }
-                    },
-                )
-            )
-        with cliente_ui:
-            ui.notify(
-                f"Revisión guardada: {ETIQUETAS_ACCION.get(accion, accion)}."
-            )
-
-    async def cargar() -> None:
-        _ = api.client
-        tabla_zone.clear()
-        panel_zone.clear()
-        pie.clear()
-        with tabla_zone:
-            estado_cargando(5)
-        try:
-            estado, datos = await asyncio.gather(
-                asyncio.to_thread(consultar_estado, api),
-                asyncio.to_thread(
-                    consultar_anomalias,
-                    api,
-                    limite=int(por_pagina.value or 20),
-                    desplazamiento=desplazamiento["valor"],
-                    estado_revision=str(estado_revision.value or ""),
-                    solo_sugerencias=str(solo_sugerencias.value or "true"),
-                ),
-            )
-        except Exception as error:
-            rotulo_zone.clear()
-            tabla_zone.clear()
-            with tabla_zone:
-                mostrar_error(tabla_zone, error)
-            return
-
-        rotulo_zone.clear()
-        with rotulo_zone:
-            rotulo_modelo(estado, None, ALIAS_ANOMALIAS, sugerencia=True)
-
-        estado_ui["items"] = [
-            item for item in (datos.get("items") or []) if isinstance(item, dict)
-        ] if isinstance(datos, dict) else []
-        estado_ui["etiquetas"] = {}
-        pintar_tabla()
-        with panel_zone:
-            if not estado_ui["items"]:
-                return
-            with panel_vidrio(titulo="Revisar sugerencias"):
-                ui.label(
-                    "Estas acciones no cambian el estado contable de la factura."
-                ).classes("acetato-ayuda")
-                with ui.column().classes("w-full gap-2"):
-                    for item in estado_ui["items"]:
-                        try:
-                            factura_id = int(item.get("factura_id"))
-                        except (TypeError, ValueError):
-                            continue
-                        etiqueta = ui.label(resumen_revision(item)).classes(
-                            "acetato-ayuda"
+                        if not (
+                            isinstance(item.get("revision"), dict)
+                            and item["revision"].get("estado")
                         )
-                        estado_ui["etiquetas"][factura_id] = etiqueta
-                        with ui.row().classes("w-full flex-wrap gap-2"):
-                            grupo: dict[str, Any] = {"botones": []}
+                    ]
+                estado_ui["items"] = items
+                pintar_tabla()
+                pintar_cifras()
+                etiqueta = estado_ui["etiquetas"].get(factura_id)
+                if etiqueta is not None:
+                    etiqueta.text = resumen_revision(
+                        next(
+                            (
+                                item
+                                for item in items
+                                if int(item.get("factura_id") or 0) == factura_id
+                            ),
+                            {
+                                "revision": {
+                                    "estado": accion,
+                                    "nombre_usuario": "tú",
+                                    "fecha": datetime.now(timezone.utc).isoformat(),
+                                }
+                            },
+                        )
+                    )
+                with cliente_ui:
+                    ui.notify(
+                        f"Revisión guardada: {ETIQUETAS_ACCION.get(accion, accion)}."
+                    )
 
-                            def abrir(
-                                fid: int = factura_id,
-                                accion: str = "revisada_legitima",
-                                grupo: dict[str, Any] = grupo,
-                            ) -> None:
-                                # Los dos botones de la fila se bloquean juntos.
-                                abrir_dialogo(fid, accion, grupo["botones"])
+            async def cargar() -> None:
+                _ = api.client
+                tabla_zone.clear()
+                panel_zone.clear()
+                pie.clear()
+                with tabla_zone:
+                    esqueleto_dashboard(1)
+                try:
+                    estado, datos = await asyncio.gather(
+                        asyncio.to_thread(consultar_estado, api),
+                        asyncio.to_thread(
+                            consultar_anomalias,
+                            api,
+                            limite=int(por_pagina.value or 20),
+                            desplazamiento=desplazamiento["valor"],
+                            estado_revision=str(estado_revision.value or ""),
+                            solo_sugerencias=str(solo_sugerencias.value or "true"),
+                        ),
+                    )
+                except Exception as error:
+                    rotulo_zone.clear()
+                    tabla_zone.clear()
+                    with tabla_zone:
+                        mostrar_error(tabla_zone, error)
+                    return
 
-                            primero = boton_orquidea(
-                                "Marcar como revisada/legítima",
-                                lambda fid=factura_id: abrir(
-                                    fid, "revisada_legitima"
-                                ),
-                                variante="primario",
+                rotulo_zone.clear()
+                with rotulo_zone, tarjeta("Modelo de anomalías", columna=12):
+                    rotulo_modelo(estado, None, ALIAS_ANOMALIAS, sugerencia=True)
+                    sello_evaluado(
+                        bool(datos.get("evaluado")) if isinstance(datos, dict) else False
+                    )
+                    if not (isinstance(datos, dict) and datos.get("evaluado")):
+                        ui.label(
+                            motivo_no_disponible(
+                                datos.get("resultado") if isinstance(datos, dict) else {},
+                                estado,
+                                None,
+                                ALIAS_ANOMALIAS,
                             )
-                            segundo = boton_orquidea(
-                                "Escalar",
-                                lambda fid=factura_id: abrir(fid, "escalada"),
-                                variante="secundario",
+                        ).classes("db-card__subtitulo")
+
+                estado_ui["items"] = [
+                    item for item in (datos.get("items") or []) if isinstance(item, dict)
+                ] if isinstance(datos, dict) else []
+                estado_ui["etiquetas"] = {}
+                pintar_cifras()
+                pintar_tabla()
+                with panel_zone, tarjeta("Revisar sugerencias", columna=12):
+                    if not estado_ui["items"]:
+                        return
+                    ui.label(
+                        "Estas acciones no cambian el estado contable de la factura."
+                    ).classes("db-card__subtitulo")
+                    with ui.column().classes("w-full gap-2"):
+                        for item in estado_ui["items"]:
+                            try:
+                                factura_id = int(item.get("factura_id"))
+                            except (TypeError, ValueError):
+                                continue
+                            ui.label(
+                                f"Factura {texto_seguro(item.get('numero_serie'))} · "
+                                f"{texto_seguro(item.get('cliente_nombre'), 'Cliente')}"
+                            ).classes("db-card__titulo")
+                            etiqueta = ui.label(resumen_revision(item)).classes(
+                                "db-card__subtitulo"
                             )
-                            grupo["botones"] = [primero, segundo]
+                            estado_ui["etiquetas"][factura_id] = etiqueta
+                            with ui.row().classes("w-full flex-wrap gap-2"):
+                                grupo: dict[str, Any] = {"botones": []}
 
-        total = datos.get("total") if isinstance(datos, dict) else 0
-        limite = datos.get("limite") if isinstance(datos, dict) else 20
-        inicio = datos.get("desplazamiento") if isinstance(datos, dict) else 0
-        total_num = float(total) if es_numero(total) else 0
-        limite_num = int(float(limite)) if es_numero(limite) else 20
-        inicio_num = int(float(inicio)) if es_numero(inicio) else 0
-        hasta = min(inicio_num + limite_num, int(total_num))
-        with pie:
-            ui.label(
-                f"Mostrando {inicio_num + 1 if hasta > inicio_num else 0}-{hasta} "
-                f"de {int(total_num)}"
-            ).classes("orq-resumen")
-            anterior = boton_orquidea(
-                "Anterior",
-                lambda: (
-                    desplazamiento.update(
-                        valor=max(0, desplazamiento["valor"] - limite_num)
-                    ),
-                    asyncio.create_task(cargar()),
-                )[1],
-                variante="secundario",
-            )
-            if desplazamiento["valor"] == 0:
-                anterior.disable()
-            siguiente = boton_orquidea(
-                "Siguiente",
-                lambda: (
-                    desplazamiento.update(valor=desplazamiento["valor"] + limite_num),
-                    asyncio.create_task(cargar()),
-                )[1],
-                variante="secundario",
-            )
-            if hasta >= total_num:
-                siguiente.disable()
+                                def abrir(
+                                    fid: int = factura_id,
+                                    accion: str = "revisada_legitima",
+                                    grupo: dict[str, Any] = grupo,
+                                ) -> None:
+                                    # Los dos botones de la fila se bloquean juntos.
+                                    abrir_dialogo(fid, accion, grupo["botones"])
 
-    estado_revision.on_value_change(lambda evento: asyncio.create_task(cargar()))
-    solo_sugerencias.on_value_change(lambda evento: asyncio.create_task(cargar()))
-    por_pagina.on_value_change(lambda evento: asyncio.create_task(cargar()))
-    asyncio.create_task(cargar())
+                                primero = boton_orquidea(
+                                    "Marcar como revisada/legítima",
+                                    lambda fid=factura_id: abrir(
+                                        fid, "revisada_legitima"
+                                    ),
+                                    variante="primario",
+                                )
+                                segundo = boton_orquidea(
+                                    "Escalar",
+                                    lambda fid=factura_id: abrir(fid, "escalada"),
+                                    variante="secundario",
+                                )
+                                grupo["botones"] = [primero, segundo]
+                                badge_estado(
+                                    "pendiente"
+                                    if not (
+                                        isinstance(item.get("revision"), dict)
+                                        and item["revision"].get("estado")
+                                    )
+                                    else (
+                                        "escalada"
+                                        if item["revision"].get("estado") == "escalada"
+                                        else "revisada_legitima"
+                                    )
+                                )
+
+                total = datos.get("total") if isinstance(datos, dict) else 0
+                limite = datos.get("limite") if isinstance(datos, dict) else 20
+                inicio = datos.get("desplazamiento") if isinstance(datos, dict) else 0
+                total_num = float(total) if es_numero(total) else 0
+                limite_num = int(float(limite)) if es_numero(limite) else 20
+                inicio_num = int(float(inicio)) if es_numero(inicio) else 0
+                hasta = min(inicio_num + limite_num, int(total_num))
+                with pie:
+                    ui.label(
+                        f"Mostrando {inicio_num + 1 if hasta > inicio_num else 0}-{hasta} "
+                        f"de {int(total_num)}"
+                    ).classes("orq-resumen")
+                    anterior = boton_orquidea(
+                        "Anterior",
+                        lambda: (
+                            desplazamiento.update(
+                                valor=max(0, desplazamiento["valor"] - limite_num)
+                            ),
+                            asyncio.create_task(cargar()),
+                        )[1],
+                        variante="secundario",
+                    )
+                    if desplazamiento["valor"] == 0:
+                        anterior.disable()
+                    siguiente = boton_orquidea(
+                        "Siguiente",
+                        lambda: (
+                            desplazamiento.update(valor=desplazamiento["valor"] + limite_num),
+                            asyncio.create_task(cargar()),
+                        )[1],
+                        variante="secundario",
+                    )
+                    if hasta >= total_num:
+                        siguiente.disable()
+
+            estado_revision.on_value_change(lambda evento: asyncio.create_task(cargar()))
+            solo_sugerencias.on_value_change(lambda evento: asyncio.create_task(cargar()))
+            por_pagina.on_value_change(lambda evento: asyncio.create_task(cargar()))
+            asyncio.create_task(cargar())
 
 
 __all__ = [
