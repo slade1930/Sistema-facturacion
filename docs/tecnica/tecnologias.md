@@ -25,3 +25,8 @@ El proyecto está desarrollado en **Python 3.12** y utiliza las siguientes libre
 *   **PostgreSQL:** Base de datos relacional (corre vía Docker).
 *   **Docker y Docker Compose:** Para levantar el entorno completo.
 *   **NiceGUI:** Interfaz gráfica de usuario. Ya está implementada y cuenta con sus propias vistas (login, admin, portal, facturación).
+
+## Sistema de Diseño y Frontend (Acetato)
+*   **Fuentes Locales:** El proyecto usa las tipografías **Bricolage Grotesque** (para títulos) y **Onest** (para texto), cargadas desde archivos `.woff2` locales (sin depender de Google Fonts).
+*   **Arquitectura CSS:** Los estilos están organizados en capas (CSS Cascade Layers): `tokens.css` (colores y variables), `base.css` (reset), `layout.css` (estructura de la barra y dock), `componentes.css` (botones, tarjetas, tickets) y `paginas.css` (estilos de vistas específicas).
+*   **Efectos Visuales:** Uso de `backdrop-filter` para efectos de vidrio (glassmorphism), gradientes y animaciones suaves.
