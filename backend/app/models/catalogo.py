@@ -48,9 +48,21 @@ class TipoEmpaque(str, Enum):
 
 
 class SectorEmpresa(str, Enum):
+    """Sectores del portal.
+
+    `turismo` y `supermercado` se conservan porque ya hay empresas y
+    categorías con esos valores en la base compartida; nunca se borran.
+    """
+
     TECNOLOGIA = "tecnologia"
     TURISMO = "turismo"
     SUPERMERCADO = "supermercado"
+    ALIMENTOS = "alimentos"
+    CONSTRUCCION = "construccion"
+    SALUD = "salud"
+    EDUCACION = "educacion"
+    COMERCIO = "comercio"
+    OTROS = "otros"
 
 
 def _valores(enum_cls):

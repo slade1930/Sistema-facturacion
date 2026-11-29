@@ -136,6 +136,12 @@ class EstadoEmpresa(BaseModel):
     motivo: str | None = Field(default=None, max_length=200)
 
 
+class SectorEmpresaCambio(BaseModel):
+    """Corrección del rubro asignado por defecto al registrar la empresa."""
+
+    sector: SectorEmpresa
+
+
 # ---------- Catálogo ----------
 class ProductoAdminCreate(ProductoCreate):
     existencias_iniciales: Decimal | None = Field(

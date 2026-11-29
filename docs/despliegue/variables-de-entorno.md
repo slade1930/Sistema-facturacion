@@ -31,5 +31,12 @@ Fuera de Docker, el backend lee `.env.local` desde la raíz o desde `backend/`.
 | `FACTURA_HMAC_KEY` | Firma de los códigos de verificación de facturas. | `cambia_esta_clave` |
 | `API_KEY` | Encabezado `X-API-Key` de la API. | `cambia_esta_clave` |
 | `FACTURA_VERIFICACION_BASE_URL` | URL pública base para el QR. | `http://localhost:8000` |
+| `UI_STORAGE_SECRET` | Secreto propio del almacenamiento de la pestaña de la interfaz. | `cambia_este_valor` |
+| `MIN_EMPRESAS` | Empresas distintas mínimas para usar un ranking agregado. | `3` |
+| `K` | Peso del historial propio: pedidos / (pedidos + K). | `5` |
+| `DECAIMIENTO_DIAS` | Semivida, en días, de un pedido dentro del puntaje por sector. | `90` |
+| `VENTANA_DIAS` | Antigüedad máxima, en días, de los pedidos que entran al ranking. | `365` |
+
+Las cuatro variables de recomendaciones son opcionales: si no las definís, se usan los valores por defecto que se muestran arriba. Se pueden ajustar en `.env.local` sin tocar código.
 
 El servicio `db` de Docker sigue existiendo solo con el perfil `local-db` para pruebas aisladas. Para usarlo hace falta `docker compose --profile local-db up db` y una `DATABASE_URL` distinta; el flujo normal ya no lo necesita.
