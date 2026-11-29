@@ -3,6 +3,8 @@
 from decimal import Decimal, InvalidOperation
 from typing import Any
 
+from components.formato_fecha import fecha_hora
+
 VACIO = "—"
 
 
@@ -49,4 +51,4 @@ def texto(valor: Any) -> str:
     return str(valor)
 
 
-__all__ = ["VACIO", "dinero", "fecha", "numero", "texto"]
+__all__ = ["VACIO", "dinero", "fecha", "fecha_hora", "numero", "texto"]

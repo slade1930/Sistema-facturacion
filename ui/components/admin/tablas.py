@@ -4,7 +4,7 @@ from typing import Any
 
 from nicegui import ui
 
-from components.admin.formato import dinero, fecha, texto
+from components.admin.formato import dinero, fecha, fecha_hora, texto
 from components.shared import estado_vacio
 
 
@@ -15,6 +15,8 @@ def _valor(fila: dict[str, Any], columna: dict[str, Any]) -> str:
         return "—"
     if columna.get("dinero"):
         return dinero(dato)
+    if columna.get("hora"):
+        return fecha_hora(dato)
     if columna.get("fecha"):
         return fecha(dato)
     return texto(dato)
@@ -51,7 +53,11 @@ def tabla_admin(
         return None
 
     columnas_limp = [
-        {clave: valor for clave, valor in columna.items() if clave != "dinero" and clave != "fecha"}
+        {
+            clave: valor
+            for clave, valor in columna.items()
+            if clave not in ("dinero", "fecha", "hora")
+        }
         for columna in columnas
     ]
     visibles = []

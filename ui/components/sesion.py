@@ -145,6 +145,11 @@ ACCION_PEDIDO = (
     '<a class="orq-boton orq-boton--primario orq-accion-emitir" '
     'href="/portal/catalogo">Hacer pedido</a>'
 )
+ACCION_SALIR = (
+    '<a class="orq-boton orq-boton--texto orq-accion-salir" '
+    'href="/logout">Cerrar sesión</a>'
+)
+ENLACE_SALIR = ('Cerrar sesión', '/logout')
 
 
 @lru_cache(maxsize=1)
@@ -248,11 +253,9 @@ def _grupos_visibles(
             ("Auditoría", _enlaces_de(secciones, ("Consultar",)), False, True),
         )
     if tuple(secciones) == SECCIONES_PORTAL:
-        enlaces = tuple(enlace for _, Grupo in secciones for enlace in Grupo)
-        return tuple(
-            (texto, ((texto, enlace),), True, texto == "Mi cuenta")
-            for texto, enlace in enlaces
-        )
+        # Tres grupos, como en administración: evitar nueve enlaces seguidos
+        # pegados en la barra superior.
+        return tuple((seccion, enlaces, False, False) for seccion, enlaces in secciones)
     return tuple(
         (seccion, enlaces, seccion in directas, False)
         for seccion, enlaces in secciones
@@ -365,6 +368,7 @@ def _dock_html(secciones: Any, activa: str, contador: Any = ()) -> str:
             ("Recomendaciones", "/portal/recomendaciones"),
             ("Pronóstico", "/portal/pronostico"),
             ("Asistente", "/portal/asistente"),
+            ENLACE_SALIR,
         )
     elif tuple(secciones) == SECCIONES_ADMIN:
         fijas = (("Panel", "/admin/panel"), ("Catálogo", "/admin/catalogo"),
@@ -373,7 +377,8 @@ def _dock_html(secciones: Any, activa: str, contador: Any = ()) -> str:
                   ("Inventario", "/admin/inventario"),
                   ("Auditoría", "/admin/auditoria"),
                   ("ML", "/admin/ml"),
-                  ("Configuración", "/configuracion"))
+                  ("Configuración", "/configuracion"),
+                  ENLACE_SALIR)
     else:
         fijas = (("Inicio", "/"), ("Catálogo", "/catalogo"),
                  ("Carrito", "/carrito"), ("Pedidos", "/pedidos/formulario"))
@@ -417,6 +422,10 @@ def _indice_html(secciones: Any, *, nombre: str = "") -> str:
             '<a class="acetato-indice-opcion" href="/portal/mi-cuenta">'
             f"<span>Mi cuenta</span><small>{escape(nombre)}</small></a>"
         )
+        entradas.append(
+            '<a class="acetato-indice-opcion" href="/logout">'
+            "<span>Cerrar sesión</span><small>Salir de la cuenta</small></a>"
+        )
     return (
         '<div class="acetato-indice" data-acetato-indice role="dialog" '
         'aria-label="Índice de secciones">'
@@ -427,16 +436,16 @@ def _indice_html(secciones: Any, *, nombre: str = "") -> str:
 
 
 def _usuario_html(nombre: str, *, administrador: bool = False) -> str:
-    if not nombre.strip():
-        return ""
     destino = "/admin/panel" if administrador else "/portal/mi-cuenta"
     etiqueta = "Panel" if administrador else "Mi cuenta"
+    texto = nombre.strip() or etiqueta
     return (
         '<div class="acetato-usuario">'
         '<button type="button" class="acetato-usuario-boton" aria-expanded="false" '
-        f'aria-label="Menú de {escape(nombre, quote=True)}">{escape(nombre)}</button>'
+        f'aria-label="Menú de {escape(texto, quote=True)}">{escape(texto)}</button>'
         '<div class="acetato-usuario-lamina" hidden>'
-        f'<a href="{destino}">{etiqueta}</a></div></div>'
+        f'<a href="{destino}">{etiqueta}</a>'
+        '<a href="/logout">Cerrar sesión</a></div></div>'
     )
 
 
@@ -495,7 +504,9 @@ def cabecera_publica() -> None:
 __all__ = [
     "ACCION_EMITIR",
     "ACCION_PEDIDO",
+    "ACCION_SALIR",
     "DIRECTAS_ADMIN",
+    "ENLACE_SALIR",
     "GRUPOS_ADMIN",
     "RUTA_SECCION_NEGOCIO",
     "RUTAS_ADMIN",

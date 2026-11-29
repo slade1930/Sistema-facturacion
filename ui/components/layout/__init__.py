@@ -7,6 +7,7 @@ from components.acetato_recursos import inyectar_admin
 from components.sesion import (
     ACCION_EMITIR,
     ACCION_PEDIDO,
+    ACCION_SALIR,
     DIRECTAS_ADMIN,
     RUTA_SECCION_NEGOCIO,
     SECCIONES_ADMIN,
@@ -33,7 +34,7 @@ def montar_layout(
         href = "/admin/panel"
         etiqueta = "Ir al panel"
         aria_nav = "Secciones del administrador"
-        accion = ACCION_EMITIR
+        accion = ACCION_EMITIR + ACCION_SALIR
         contador = ()
     elif rol == "empresa":
         secciones = SECCIONES_PORTAL

@@ -7,12 +7,6 @@ SECTORES_ADMIN = {
     "tecnologia": "Tecnología",
     "turismo": "Turismo",
     "supermercado": "Supermercado",
-    "alimentos": "Alimentos",
-    "construccion": "Construcción",
-    "salud": "Salud",
-    "educacion": "Educación",
-    "comercio": "Comercio",
-    "otros": "Otros",
 }
 
 ESTADOS_PEDIDO_ADMIN = {

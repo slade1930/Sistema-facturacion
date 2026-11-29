@@ -3,6 +3,7 @@ from typing import Any
 from nicegui import app, ui
 
 from components.acetato import ticket_documento
+from components.formato_fecha import fecha_hora
 from components.forms import boton_enlace, mostrar_error
 from components.layout import montar_layout
 from components.shared import estado_vacio
@@ -46,6 +47,8 @@ def resumen_lineas(pedido: dict[str, Any]) -> list[dict[str, str]]:
 
 def _valor(datos: dict[str, Any], clave: str) -> str:
     valor = datos.get(clave)
+    if clave in ("fecha_creacion", "fecha_actualizacion"):
+        return fecha_hora(valor)
     return "" if valor is None else str(valor)
 
 

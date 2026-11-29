@@ -5,6 +5,7 @@ from typing import Any
 
 from nicegui import ui
 
+from components.formato_fecha import fecha_hora
 from components.forms import mostrar_error
 from components.portal import montar_portal
 from components.shared import estado_cargando, estado_vacio, tabla_orquidea
@@ -13,7 +14,12 @@ from state.cliente_api import ErrorApi
 
 COLUMNAS = [
     {"name": "id", "label": "Pedido", "field": "id", "align": "left"},
-    {"name": "fecha_creacion", "label": "Fecha", "field": "fecha_creacion", "align": "left"},
+    {
+        "name": "fecha_creacion",
+        "label": "Fecha y hora del pedido",
+        "field": "fecha_creacion",
+        "align": "left",
+    },
     {"name": "estado", "label": "Estado", "field": "estado", "align": "left"},
     {"name": "total_estimado", "label": "Total", "field": "total_estimado", "align": "right"},
     {"name": "factura", "label": "Factura", "field": "factura", "align": "left"},
@@ -49,6 +55,7 @@ async def pagina_pedidos_empresa() -> None:
         filas = []
         for pedido in pedidos:
             fila = dict(pedido)
+            fila["fecha_creacion"] = fecha_hora(pedido.get("fecha_creacion"))
             fila["id"] = f"#{pedido.get('id')}"
             fila["factura"] = (
                 f"#{pedido['factura_generada_id']}"

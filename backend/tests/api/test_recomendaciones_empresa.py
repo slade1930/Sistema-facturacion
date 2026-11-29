@@ -71,10 +71,16 @@ def test_admin_puede_corregir_el_sector(client: TestClient):
 
     respuesta = client.put(
         f"/api/v1/admin/empresas/{empresa_id}/sector",
-        json={"sector": "salud"},
+        json={"sector": "turismo"},
     )
     assert respuesta.status_code == 200, respuesta.text
-    assert respuesta.json()["sector"] == "salud"
+    assert respuesta.json()["sector"] == "turismo"
+
+    rechazada = client.put(
+        f"/api/v1/admin/empresas/{empresa_id}/sector",
+        json={"sector": "salud"},
+    )
+    assert rechazada.status_code == 422
 
     denegada = client.put(
         f"/api/v1/admin/empresas/{empresa_id}/sector",

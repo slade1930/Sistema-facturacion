@@ -3,6 +3,7 @@
 from nicegui import ui
 
 from components.acetato import ticket_documento
+from components.formato_fecha import fecha_hora
 from components.forms import boton_enlace
 from components.portal import montar_portal
 from components.shared import estado_vacio
@@ -15,6 +16,7 @@ async def pagina_compra_exitosa(
     pedido_id: int | None = None,
     numero_serie: str | None = None,
     total: str | None = None,
+    creado_en: str | None = None,
     reutilizada: str | None = None,
 ) -> None:
     await auth.conectar()
@@ -34,6 +36,7 @@ async def pagina_compra_exitosa(
     campos: list[tuple[str, str]] = [
         ("Factura", numero_serie or "—"),
         ("Pedido", f"#{pedido_id}" if pedido_id else "—"),
+        ("Fecha y hora de la compra", fecha_hora(creado_en)),
     ]
     if str(reutilizada) in ("1", "true", "True"):
         campos.append(

@@ -60,6 +60,7 @@ RUTAS_ESPERADAS = {
 # presente (por ejemplo al integrar C sobre `desarrollo`).
 RUTAS_PORTAL_EMPRESAS = {
     "/login",
+    "/logout",
     "/registro",
     "/portal/cambiar-clave",
     "/portal/carrito",

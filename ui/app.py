@@ -15,6 +15,7 @@ from components.layout import datos_negocio, montar_layout
 from components.shared import estado_cargando, estado_vacio, sello_estado, tabla_orquidea
 from pages.auth import cambiar_clave as _pagina_cambiar_clave
 from pages.auth import login as _pagina_login
+from pages.auth import logout as _pagina_logout
 from pages.auth import registro as _pagina_registro
 from pages.catalogo import carrito as _pagina_carrito
 from pages.catalogo import catalogo as _pagina_catalogo
