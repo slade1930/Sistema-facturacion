@@ -181,6 +181,13 @@ def _facturas(
             break
         skip += len(lote)
         for factura in lote:
+            id_factura = getattr(factura, "cliente_id", None)
+            if (
+                cliente_id is not None
+                and id_factura is not None
+                and int(id_factura) != int(cliente_id)
+            ):
+                continue
             if solo_facturables and not _es_facturable(factura):
                 continue
             if cliente is not None and cliente_id is None:

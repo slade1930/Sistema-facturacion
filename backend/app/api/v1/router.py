@@ -24,6 +24,7 @@ from app.api.v1.endpoints.ml import anomalias as anomalias_api
 from app.api.v1.endpoints.ml import asistente as asistente_api
 from app.api.v1.endpoints.ml import pronostico as pronostico_api
 from app.api.v1.endpoints.ml import recomendaciones as recomendaciones_api
+from app.api.v1.endpoints.ml import ui as ml_ui_api
 
 router = APIRouter()
 
@@ -52,3 +53,4 @@ router.include_router(asistente_api.router)
 router.include_router(anomalias_api.router)
 router.include_router(pronostico_api.router)
 router.include_router(recomendaciones_api.router)
+router.include_router(ml_ui_api.router)
