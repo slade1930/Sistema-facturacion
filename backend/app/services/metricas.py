@@ -37,8 +37,13 @@ TOP = 10
 
 
 def rango(desde: date | None, hasta: date | None) -> tuple[date, date]:
-    """Rango inclusivo; por defecto, los últimos 30 días."""
-    fin = hasta or date.today()
+    """Rango inclusivo; por defecto, los últimos 30 días (fecha UTC).
+
+    Los campos `timestamptz` de Postgres guardan UTC. Usar `date.today()`
+    local dejaba fuera las filas creadas cerca de medianoche y hacía
+    dependientes las pruebas de la zona horaria del servidor.
+    """
+    fin = hasta or datetime.now(timezone.utc).date()
     inicio = desde or (fin - timedelta(days=DIAS_POR_DEFECTO))
     if inicio > fin:
         raise ValueError("La fecha 'desde' no puede ser posterior a 'hasta'.")

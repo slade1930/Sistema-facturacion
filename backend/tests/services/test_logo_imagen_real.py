@@ -19,7 +19,7 @@ def test_logo_corrupto_da_error_y_no_guarda_nada(tmp_path, monkeypatch):
     monkeypatch.setattr(storage, "CARPETA_MEDIA", tmp_path / "media")
     roto = b"\x89PNG\r\n\x1a\n" + b"esto-no-es-un-png-completo"
 
-    with pytest.raises(ValueError, match="imagen legible"):
+    with pytest.raises(ValueError, match="no se pudo decodificar como imagen"):
         storage.guardar_logo(roto, "logo.png", "image/png")
 
     assert not (tmp_path / "media").exists() or list((tmp_path / "media").glob("*")) == []
