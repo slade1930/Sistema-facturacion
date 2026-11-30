@@ -602,6 +602,52 @@ body.body--dark .db-producto__nombre { color: var(--db-neutral-100); }
   margin-top: auto;
 }
 
+.db-producto__precios { display: grid; gap: 2px; }
+.db-producto__acciones { display: grid; gap: 10px; margin-top: auto; }
+.db-producto__acciones .db-campo { min-width: 0; }
+.db-producto__acciones .db-boton-suave { width: 100%; }
+
+.db-lista-facturas { display: grid; gap: 10px; margin-top: 12px; }
+.db-fila-factura {
+  padding: 12px;
+  border: 1px solid var(--db-neutral-200);
+  border-radius: var(--db-radius-md);
+  background: var(--db-surface);
+}
+.db-fila-factura__cabecera { justify-content: space-between; align-items: center; }
+.db-fila-factura__datos { flex-wrap: wrap; gap: 8px 16px; margin-top: 8px; }
+
+.db-carrito-lineas { display: grid; gap: 10px; }
+.db-carrito-linea {
+  padding: 12px;
+  border: 1px solid var(--db-neutral-200);
+  border-radius: var(--db-radius-md);
+  background: var(--db-surface);
+}
+.db-carrito-linea__cabecera { justify-content: space-between; }
+.db-carrito-linea__controles {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin-top: 10px;
+}
+
+.db-resumen__lineas,
+.db-resumen__totales,
+.db-documento__campos { display: grid; gap: 8px; margin-top: 12px; }
+.db-resumen__fila {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+.db-resumen__fila--total { margin-top: 8px; padding-top: 10px; border-top: 1px solid var(--db-neutral-200); }
+.db-documento__campo { display: grid; gap: 2px; padding: 8px 0; border-bottom: 1px solid var(--db-neutral-100); }
+.db-documento__campo:last-child { border-bottom: 0; }
+.db-documento__etiqueta { color: var(--db-neutral-500); font-size: 11px; font-weight: 600; }
+.db-documento__valor { color: var(--db-neutral-800); font-weight: 600; }
+.db-documento__total { margin-top: 10px; justify-content: space-between; }
+
 .db-precio {
   font-weight: 700;
   color: var(--db-primary-strong);
@@ -609,6 +655,11 @@ body.body--dark .db-producto__nombre { color: var(--db-neutral-100); }
 }
 
 body.body--dark .db-precio { color: #A5B4FC; }
+body.body--dark .db-fila-factura { border-color: var(--db-neutral-800); background: var(--db-neutral-900); }
+body.body--dark .db-carrito-linea { border-color: var(--db-neutral-800); background: var(--db-neutral-900); }
+body.body--dark .db-resumen__fila--total { border-color: var(--db-neutral-800); }
+body.body--dark .db-documento__campo { border-color: var(--db-neutral-800); }
+body.body--dark .db-documento__valor { color: var(--db-neutral-100); }
 
 .db-notificacion {
   display: flex;
@@ -640,6 +691,48 @@ body.body--dark .db-precio { color: #A5B4FC; }
 }
 
 body.body--dark .db-perfil {
+  background: var(--db-neutral-800);
+  color: var(--db-neutral-200);
+}
+
+.db-carrito {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 36px;
+  height: 36px;
+  border: 1px solid var(--db-neutral-200);
+  border-radius: var(--db-radius-md);
+  background: var(--db-surface);
+  color: var(--db-neutral-600);
+  text-decoration: none;
+}
+.db-carrito:hover {
+  border-color: var(--db-primary-border);
+  background: var(--db-primary-soft);
+  color: var(--db-primary-strong);
+}
+.db-carrito__numero {
+  position: absolute;
+  top: -5px;
+  right: -5px;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 4px;
+  display: grid;
+  place-items: center;
+  border-radius: var(--db-radius-pill);
+  background: var(--db-primary);
+  color: #FFFFFF;
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1;
+}
+.db-carrito__numero:empty { display: none; }
+body.body--dark .db-carrito {
+  border-color: var(--db-neutral-700);
   background: var(--db-neutral-800);
   color: var(--db-neutral-200);
 }

@@ -209,6 +209,28 @@ def _perfil(rol: str, nombre: str) -> None:
         ui.label(nombre or ("Admin" if rol == "admin" else "Empresa")).classes("gt-sm")
 
 
+def _carrito(rol: str) -> None:
+    """Acceso al carrito con el contador real de la pestaña."""
+    if rol != "empresa":
+        return
+    try:
+        from state.sesion import contar_carrito, sesion
+
+        cantidad = contar_carrito(sesion.carrito)
+    except Exception:
+        cantidad = 0
+    enlace = ui.link("", "/portal/carrito").classes("db-carrito")
+    enlace.props('aria-label="Ir al carrito"')
+    with enlace:
+        ui.html(
+            '<span class="db-sidebar__icono" aria-hidden="true">shopping_cart</span>',
+            sanitize=False,
+        )
+        ui.label(str(cantidad) if cantidad else "").classes(
+            "orq-contador-carrito db-carrito__numero"
+        ).props('aria-hidden="true"')
+
+
 def _topbar(
     shell: Any,
     secciones: Sequence[tuple[str, tuple[tuple[str, str], ...]]],
@@ -229,6 +251,7 @@ def _topbar(
         ui.button(icon="menu", on_click=alternar_sidebar).props("flat round dense")
         if buscador:
             _buscador(secciones)
+        _carrito(rol)
         _notificaciones(avisos)
         modo = ui.dark_mode(value=bool(_leer("db_modo_oscuro", False)))
         boton_modo = ui.button(
