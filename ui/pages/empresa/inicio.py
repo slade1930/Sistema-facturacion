@@ -265,8 +265,10 @@ def descargar_pdf(api: Any, pedido: dict[str, Any]) -> None:
         return
     try:
         contenido = api.get(f"/api/v1/facturas/{factura_id}/pdf")
-    except ErrorApi as error:
-        ui.notify(error.detail, type="negative")
+    except ErrorApi:
+        ui.notify(
+            "No se pudo descargar el PDF. Inténtalo de nuevo.", type="negative"
+        )
         return
     if isinstance(contenido, (bytes, bytearray)):
         ui.download(bytes(contenido), f"factura-{factura_id}.pdf")
