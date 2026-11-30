@@ -1,11 +1,12 @@
 """Diseño ``db-*`` y acciones reales del portal completo de empresa."""
 
+import asyncio
 import sys
 from pathlib import Path
 from typing import Any
 
 import pytest
-from nicegui import ui
+from nicegui import context, ui
 from nicegui.testing import user_simulation
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
@@ -266,3 +267,146 @@ async def test_ver_detalle_de_un_pedido_usa_el_endpoint_real(monkeypatch: Any) -
 
     assert ("/api/v1/pedidos", {"params": {"limite": 100}}) in api.llamadas
     assert ("/api/v1/pedidos/12", {}) in api.llamadas
+
+
+@pytest.mark.anyio
+async def test_el_pdf_de_la_factura_se_descarga_con_el_slot_de_la_pagina(
+    monkeypatch: Any,
+) -> None:
+    _sesion_empresa(monkeypatch)
+    api = ApiFalsa(
+        {
+            "/facturas/8": {
+                "id": 8,
+                "numero_serie": "FAC-2026-0011",
+                "fecha": "2026-11-30T10:00:00",
+                "cliente_nombre": "Empresa Uno",
+                "estado": "emitida",
+                "itbms": "0.00",
+                "total": "25.00",
+                "lineas": [],
+            },
+            "/pdf": b"%PDF-1.4",
+        }
+    )
+    monkeypatch.setattr(auth, "cliente_portal", lambda: api)
+    descargas: list[tuple[tuple[Any, ...], dict[str, Any]]] = []
+
+    def descarga_segura(*args: Any, **kwargs: Any) -> None:
+        context.slot
+        descargas.append((args, kwargs))
+
+    monkeypatch.setattr(ui, "download", descarga_segura)
+
+    async with user_simulation(
+        root=lambda: factura_detalle.pagina_factura_detalle_empresa(factura_id=8)
+    ) as user:
+        await user.open("/")
+        user.find(kind=ui.button, content="Descargar PDF").click()
+        await asyncio.sleep(0.2)
+
+    assert len(descargas) == 1
+    assert descargas[0][0][0] == b"%PDF-1.4"
+    assert "/api/v1/facturas/8/pdf" in [llamada[0] for llamada in api.llamadas]
+
+
+@pytest.mark.anyio
+async def test_el_carrito_dibuja_las_lineas_dentro_de_productos_elegidos(
+    monkeypatch: Any,
+) -> None:
+    _sesion_empresa(monkeypatch)
+    monkeypatch.setattr(auth, "cliente_portal", lambda: ApiFalsa())
+
+    productos = [
+        {
+            "producto_id": 2,
+            "nombre": "Producto del sector",
+            "tipo_empaque": "caja",
+            "cantidad": 2.0,
+            "precio_caja": "10.00",
+        }
+    ]
+
+    class SesionFalsa:
+        def __init__(self) -> None:
+            self.carrito = productos
+
+    monkeypatch.setattr(carrito, "sesion", SesionFalsa())
+    monkeypatch.setattr(carrito, "actualizar_contador", lambda datos: None)
+    monkeypatch.setattr(
+        carrito,
+        "calcular",
+        lambda api, datos: {
+            "lineas": [
+                {
+                    "descripcion": "Producto del sector · caja × 2.0",
+                    "subtotal": "20.00",
+                }
+            ],
+            "subtotal": "20.00",
+            "descuento_total": "0.00",
+            "itbms": "0.00",
+            "total": "20.00",
+        },
+    )
+
+    async with user_simulation(root=carrito.pagina_carrito_empresa) as user:
+        await user.open("/")
+        await user.should_see("Producto del sector")
+        linea = next(
+            elemento
+            for elemento in user.find(ui.element).elements
+            if any("db-carrito-linea" in str(clase) for clase in elemento._classes)
+        )
+        actual: Any = linea
+        ascendientes: list[str] = []
+        for _ in range(8):
+            actual = getattr(actual.parent_slot, "parent", None)
+            if actual is None:
+                break
+            ascendientes.append(" ".join(str(clase) for clase in actual._classes))
+
+    assert any("db-col-8" in clase for clase in ascendientes), ascendientes
+
+
+@pytest.mark.anyio
+async def test_las_ofertas_del_sector_tienen_imagen_y_se_pueden_elegir(
+    monkeypatch: Any,
+) -> None:
+    _sesion_empresa(monkeypatch)
+    producto = {
+        "id": 125,
+        "nombre": "Teclado Compacto Táctil BT",
+        "imagen": "media/sup-teclado.png",
+        "sku": "TEC-125",
+        "precio_caja": "25.00",
+        "precio_unidad": "25.00",
+        "descuento_pct": "10",
+        "estado_activo": True,
+    }
+    api = ApiFalsa({"/categorias": [], "/productos": [producto]})
+    monkeypatch.setattr(auth, "cliente_portal", lambda: api)
+
+    elegidos: list[dict[str, Any]] = []
+
+    class SesionFalsa:
+        def __init__(self) -> None:
+            self.carrito = elegidos
+
+    monkeypatch.setattr(catalogo, "sesion", SesionFalsa())
+    monkeypatch.setattr(catalogo, "actualizar_contador", lambda datos: None)
+
+    async with user_simulation(root=catalogo.pagina_catalogo_empresa) as user:
+        await user.open("/")
+        await user.should_see("Ofertas del sector")
+        await user.should_see("$ 22,50")
+        origenes = [
+            elemento.props.get("src") for elemento in user.find(ui.image).elements
+        ]
+        user.find(kind=ui.button, content="Elegir").click()
+
+    assert origenes.count("/media/sup-teclado.png") >= 2
+    assert len(elegidos) == 1
+    assert elegidos[0]["producto_id"] == 125
+    assert elegidos[0]["tipo_empaque"] == "caja"
+    assert elegidos[0]["cantidad"] == 1.0
