@@ -1,20 +1,29 @@
-"""Recomendaciones de la empresa, calculadas por el modelo de ML."""
+"""Recomendaciones de la empresa, calculadas por el modelo de ML.
+
+Solo cambia la presentación: se mantiene el endpoint del portal, el carrito y
+el texto con razón y origen de cada sugerencia.
+"""
 
 import asyncio
 from typing import Any
 
 from nicegui import ui
 
-from components.acetato import estado_cargando, panel_vidrio
+from components.dashboard import (
+    dashboard,
+    esqueleto_dashboard,
+    estado_vacio_dashboard,
+    kpi,
+    sello_evaluado,
+    tarjeta,
+)
 from components.dashboard.recomendaciones import recomendaciones
 from components.forms import mostrar_error
 from components.ml import (
     ALIAS_RECOMENDACIONES,
     motivo_no_disponible,
     rotulo_modelo,
-    sin_evaluar,
 )
-from components.portal import montar_portal
 from pages.empresa.inicio import agregar_recomendado, ids_carrito, leer_items
 from state import auth
 
@@ -44,67 +53,96 @@ async def pagina_recomendaciones() -> None:
     if not auth.exigir_sesion():
         return
 
-    montar_portal(
-        "Recomendaciones para tu empresa", ruta_activa="/portal/recomendaciones"
-    )
     api = auth.cliente_portal()
-    ui.label(
-        "Productos que encajan con tus pedidos, sin incluir los que ya elegiste."
-    ).classes("acetato-ayuda w-full")
-
-    rotulo_zone = ui.column().classes("w-full")
-    resultado_zone = ui.column().classes("w-full")
-    with resultado_zone:
-        estado_cargando(4)
-
-    async def cargar() -> None:
-        _ = api.client  # una sola conexión para las tres consultas
-        try:
-            estado, sugerencias, productos = await asyncio.gather(
-                asyncio.to_thread(consultar_estado, api),
-                asyncio.to_thread(consultar_recomendaciones, api, ids_carrito()),
-                asyncio.to_thread(consultar_productos, api),
-            )
-        except Exception as error:
-            rotulo_zone.clear()
-            resultado_zone.clear()
+    with dashboard(
+        "Recomendaciones para tu empresa",
+        ruta_activa="/portal/recomendaciones",
+        subtitulo="Productos que encajan con tus pedidos, sin incluir los que ya elegiste.",
+        migas=(("Inicio", "/portal/inicio"), ("Recomendaciones", None)),
+        rol="empresa",
+    ):
+        with ui.element("div").classes("db-ml w-full"):
+            rotulo_zone = ui.element("div").classes("w-full")
+            cifras_zone = ui.element("div").classes("db-grilla w-full")
+            resultado_zone = ui.element("div").classes("w-full")
             with resultado_zone:
-                mostrar_error(resultado_zone, error)
-            return
+                esqueleto_dashboard(1)
 
-        modelo = sugerencias.get("modelo") if isinstance(sugerencias, dict) else None
-        rotulo_zone.clear()
-        with rotulo_zone:
-            rotulo_modelo(estado, modelo, ALIAS_RECOMENDACIONES, sugerencia=True)
+            async def cargar() -> None:
+                _ = api.client  # una sola conexión para las tres consultas
+                try:
+                    estado, sugerencias, productos = await asyncio.gather(
+                        asyncio.to_thread(consultar_estado, api),
+                        asyncio.to_thread(consultar_recomendaciones, api, ids_carrito()),
+                        asyncio.to_thread(consultar_productos, api),
+                    )
+                except Exception as error:
+                    rotulo_zone.clear()
+                    resultado_zone.clear()
+                    with resultado_zone:
+                        mostrar_error(resultado_zone, error)
+                    return
 
-        resultado_zone.clear()
-        with resultado_zone:
-            if not isinstance(sugerencias, dict) or not sugerencias.get("evaluado"):
-                sin_evaluar(
-                    motivo_no_disponible(
-                        sugerencias.get("resultado") if isinstance(sugerencias, dict) else {},
-                        estado,
-                        modelo,
-                        ALIAS_RECOMENDACIONES,
-                    ),
-                    titulo="Recomendaciones no disponibles",
+                modelo = sugerencias.get("modelo") if isinstance(sugerencias, dict) else None
+                evaluado = isinstance(sugerencias, dict) and bool(
+                    sugerencias.get("evaluado")
                 )
-                return
-            with panel_vidrio(
-                titulo="Para tu próximo pedido",
-                ayuda="Tomamos en cuenta tus compras y lo que ya está en tu carrito.",
-            ):
-                recomendaciones(
-                    sugerencias,
-                    {
-                        int(producto["id"]): str(producto.get("nombre") or "")
-                        for producto in leer_items(productos)
-                        if str(producto.get("id") or "").isdigit()
-                    },
-                    al_agregar=agregar_recomendado,
-                )
+                rotulo_zone.clear()
+                with rotulo_zone, tarjeta("Fuente del modelo", columna=12):
+                    rotulo_modelo(
+                        estado, modelo, ALIAS_RECOMENDACIONES, sugerencia=True
+                    )
+                    sello_evaluado(evaluado, modelo)
 
-    asyncio.create_task(cargar())
+                items = []
+                if isinstance(sugerencias, dict):
+                    resultado = sugerencias.get("resultado") or {}
+                    if isinstance(resultado, dict):
+                        items = [
+                            item
+                            for item in (resultado.get("recomendaciones") or [])
+                            if isinstance(item, dict)
+                        ]
+                with cifras_zone:
+                    kpi(
+                        "Productos sugeridos",
+                        len(items),
+                        icono="recommend",
+                        pie="Sugerencia automática",
+                        mostrar_variacion=False,
+                    )
+
+                resultado_zone.clear()
+                with resultado_zone, tarjeta(
+                    "Para tu próximo pedido",
+                    "Tomamos en cuenta tus compras y lo que ya está en tu carrito.",
+                    columna=12,
+                ):
+                    if not evaluado:
+                        estado_vacio_dashboard(
+                            "Recomendaciones no disponibles",
+                            motivo_no_disponible(
+                                sugerencias.get("resultado")
+                                if isinstance(sugerencias, dict)
+                                else {},
+                                estado,
+                                modelo,
+                                ALIAS_RECOMENDACIONES,
+                            ),
+                            icono="recommend",
+                        )
+                        return
+                    recomendaciones(
+                        sugerencias,
+                        {
+                            int(producto["id"]): str(producto.get("nombre") or "")
+                            for producto in leer_items(productos)
+                            if str(producto.get("id") or "").isdigit()
+                        },
+                        al_agregar=agregar_recomendado,
+                    )
+
+            asyncio.create_task(cargar())
 
 
 __all__ = [

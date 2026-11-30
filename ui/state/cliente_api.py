@@ -120,5 +120,8 @@ class ClienteApi:
     def put(self, ruta: str, **kwargs: Any) -> Any:
         return self.request("PUT", ruta, **kwargs)
 
+    def patch(self, ruta: str, **kwargs: Any) -> Any:
+        return self.request("PATCH", ruta, **kwargs)
+
     def delete(self, ruta: str, **kwargs: Any) -> Any:
         return self.request("DELETE", ruta, **kwargs)

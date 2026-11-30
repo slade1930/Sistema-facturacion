@@ -44,10 +44,17 @@ def tabla_admin(
     row_key: str = "id",
     titulo: str | None = None,
     mensaje_vacio: str = "Todavía no hay datos para mostrar.",
+    acciones: Any | None = None,
 ) -> Any | None:
-    """Tabla en escritorio y lista apilada en móvil, sin quitarle datos al admin."""
+    """Tabla en escritorio y lista apilada en móvil, sin quitarle datos al admin.
+
+    Si se entrega un ``AccionesFila``, la tabla permite elegir una fila y la
+    barra compartida habilita las operaciones declaradas por la página.
+    """
     if titulo:
         ui.label(titulo).classes("orq-tabla-titulo")
+    if acciones is not None:
+        acciones.preparar(filas, row_key)
     if not filas:
         estado_vacio(mensaje_vacio)
         return None
@@ -71,9 +78,15 @@ def tabla_admin(
 
     tabla = (
         ui.table(columns=columnas_limp, rows=visibles, row_key="_clave")
-        .props("sticky-header")
-        .classes("orq-tabla orq-admin-tabla w-full")
+        .props("sticky-header selection=single" if acciones else "sticky-header")
+        .classes(
+            "orq-tabla orq-admin-tabla db-tabla--acciones w-full"
+            if acciones is not None
+            else "orq-tabla orq-admin-tabla w-full"
+        )
     )
+    if acciones is not None:
+        acciones.conectar(tabla)
     _hacer_desplazable_teclado(tabla)
 
     with ui.element("div").classes("orq-lista-movil w-full"):
@@ -89,6 +102,8 @@ def tabla_admin(
                         if columna.get("align") == "right":
                             clase += " orq-fila-valor--derecha"
                         ui.label(fila.get(campo) or "—").classes(clase)
+                if acciones is not None:
+                    acciones.boton_movil(fila, row_key)
     return tabla
 
 

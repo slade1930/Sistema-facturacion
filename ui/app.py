@@ -41,6 +41,7 @@ from pages.pedidos import pedido_exitoso as _pagina_exitoso
 from pages.pedidos import pedidos_pendientes as _pagina_pedidos
 from pages.verificar import verificar as _pagina_verificar
 from state.cliente_api import ClienteApi
+from theme import inyectar_tema
 
 
 def _secreto_almacenamiento() -> str:
@@ -90,6 +91,7 @@ app.colors(
     dark=color_token("ciruela"),
 )
 inyectar_recursos()
+inyectar_tema()
 
 
 cliente = ClienteApi()

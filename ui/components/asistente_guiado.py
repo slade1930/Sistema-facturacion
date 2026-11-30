@@ -8,17 +8,23 @@ backend.
 
 import asyncio
 from datetime import date
+from html import escape
 from typing import Any, Callable
 
 from nicegui import app, ui
 
-from components.acetato import estado_cargando, estado_vacio, panel_vidrio, tabla_datos
+from components.dashboard import (
+    badge_texto,
+    columna as columna_tabla,
+    tabla_dashboard,
+    tarjeta,
+)
 from components.forms import boton_orquidea, mostrar_error, selector_orquidea
 from components.ml import (
     ALIAS_ASISTENTE,
     es_numero,
     motivo_no_disponible,
-    pintar_respuesta_asistente,
+    numero_seguro,
     rotulo_modelo,
     sin_evaluar,
     texto_seguro,
@@ -48,7 +54,7 @@ MESES = {
 }
 CANTIDADES = {"5": "5 resultados", "10": "10 resultados", "20": "20 resultados"}
 
-# Seis intenciones del backend, con tarjetas alternativas que apuntan a la
+# Intenciones del backend, con tarjetas alternativas que apuntan a la
 # intención base. ``categoria`` solo filtra el selector de producto en la UI.
 PREGUNTAS: tuple[dict[str, Any], ...] = (
     {
@@ -301,6 +307,45 @@ def _etiqueta_columna(clave: str) -> str:
     return clave.replace("_", " ").strip().capitalize()
 
 
+def _estado_vacio_compacto(
+    titulo: str, mensaje: str = "", icono: str = "chat"
+) -> None:
+    """Estado vacío breve: evita dos bloques grandes encadenados."""
+    with (
+        ui.element("div")
+        .classes("db-estado-vacio db-estado-vacio--compacto w-full")
+        .props('role="status"')
+    ):
+        ui.html(
+            f'<span class="db-estado-vacio__icono" aria-hidden="true">{escape(icono)}</span>',
+            sanitize=False,
+        )
+        ui.label(titulo).classes("db-card__titulo")
+        if mensaje:
+            ui.label(mensaje).classes("db-card__subtitulo")
+
+
+def _pintar_cifras(resultado: Any) -> None:
+    """Cifras reales del backend, sin derivar importes en la interfaz."""
+    if not isinstance(resultado, dict):
+        return
+    cifras: list[tuple[str, str]] = []
+    detalle = texto_seguro(resultado.get("detalle"), "")
+    if detalle:
+        cifras.append(("Detalle", detalle))
+    total = texto_seguro(resultado.get("total"), "")
+    if total:
+        cifras.append(("Total", total))
+    confianza = resultado.get("confianza")
+    if es_numero(confianza):
+        cifras.append(("Confianza", numero_seguro(confianza)))
+    if not cifras:
+        return
+    with ui.element("div").classes("db-asistente-cifras w-full"):
+        for etiqueta, valor in cifras:
+            ui.label(f"{etiqueta}: {valor}").classes("db-asistente-cifra")
+
+
 def pintar_tabla(resultado: Any) -> None:
     """Tabla pequeña de los datos del backend, sin inventar columnas."""
     if not isinstance(resultado, dict):
@@ -318,17 +363,17 @@ def pintar_tabla(resultado: Any) -> None:
     if not claves:
         return
     columnas = [
-        {
-            "name": clave,
-            "label": _etiqueta_columna(clave),
-            "field": clave,
-            "align": (
+        columna_tabla(
+            clave,
+            _etiqueta_columna(clave),
+            tipo="texto",
+            alineacion=(
                 "right"
                 if all(es_numero(fila.get(clave)) for fila in datos[:10])
                 and any(fila.get(clave) is not None for fila in datos[:10])
                 else "left"
             ),
-        }
+        )
         for clave in claves
     ]
     filas: list[dict[str, Any]] = []
@@ -337,7 +382,7 @@ def pintar_tabla(resultado: Any) -> None:
         for clave in claves:
             limpia[clave] = texto_seguro(fila.get(clave))
         filas.append(limpia)
-    tabla_datos(columnas, filas, row_key="fila", titulo="Detalle de la respuesta")
+    tabla_dashboard(filas, columnas, row_key="fila", titulo="Detalle de la respuesta")
 
 
 async def montar_asistente_guiado(
@@ -358,73 +403,92 @@ async def montar_asistente_guiado(
     seleccion = {"clave": "ventas_por_mes"}
     controles: dict[str, Any] = {}
     botones: dict[str, Any] = {}
+    opciones_activas: dict[str, Any] = {}
+    empresa: Any = None
 
-    ui.label(
-        "Elige una pregunta y ajusta los filtros con los selectores. "
-        "La respuesta usa solo los datos autorizados para tu rol."
-    ).classes("acetato-ayuda w-full")
+    with ui.element("div").classes("db-asistente w-full db-grilla"):
+        ui.label(
+            "Elige una pregunta y ajusta los filtros con los selectores. "
+            "La respuesta usa solo los datos autorizados para tu rol."
+        ).classes("db-card__subtitulo db-col-12 w-full")
 
-    with panel_vidrio(
-        titulo="Preguntas sugeridas", ayuda="Seis intenciones, con ejemplos frecuentes."
-    ):
-        categorias: dict[str, list[dict[str, Any]]] = {}
-        for pregunta in preguntas_para(rol):
-            categorias.setdefault(pregunta["categoria"], []).append(pregunta)
-        for nombre, items in categorias.items():
-            with ui.element("section").classes("w-full acetato-asistente-grupo"):
-                ui.label(nombre).classes("acetato-titulo acetato-asistente-categoria")
-                with ui.row().classes("w-full flex-wrap gap-2"):
-                    for pregunta in items:
-                        with ui.element("article").classes(
-                            "acetato-asistente-tarjeta w-full"
-                        ):
-                            boton = boton_orquidea(
-                                pregunta["etiqueta"],
-                                lambda item=pregunta: elegir(item),
-                                variante="texto",
-                            )
-                            boton.classes("acetato-asistente-pregunta w-full")
-                            boton.props('type="button" data-acetato-pregunta')
-                            botones[pregunta["clave"]] = boton
-                            ui.label(pregunta["ayuda"]).classes("acetato-ayuda")
+        with tarjeta(
+            "Preguntas sugeridas",
+            f"{len(preguntas_para(rol))} preguntas frecuentes.",
+            columna=8,
+        ):
+            categorias: dict[str, list[dict[str, Any]]] = {}
+            for pregunta in preguntas_para(rol):
+                categorias.setdefault(pregunta["categoria"], []).append(pregunta)
+            for nombre, items in categorias.items():
+                with ui.element("section").classes("db-asistente-grupo w-full"):
+                    ui.label(nombre).classes("db-seccion-titulo")
+                    with ui.element("div").classes("db-asistente-opciones w-full"):
+                        for pregunta in items:
+                            with ui.element("article").classes(
+                                "db-asistente-opcion"
+                            ) as articulo:
+                                boton = boton_orquidea(
+                                    pregunta["etiqueta"],
+                                    lambda item=pregunta: elegir(item),
+                                    variante="texto",
+                                )
+                                boton.classes("db-asistente-pregunta")
+                                boton.props('type="button" data-acetato-pregunta')
+                                botones[pregunta["clave"]] = boton
+                                opciones_activas[pregunta["clave"]] = articulo
+                                ui.label(pregunta["ayuda"]).classes(
+                                    "db-asistente-ayuda"
+                                )
 
-    with panel_vidrio(
-        titulo="Ajusta tu pregunta", ayuda="Parámetros cerrados, sin texto libre."
-    ):
-        empresa: Any = None
-        if rol == ROL_ADMIN:
-            empresa = selector_orquidea(
-                "Empresa", {"": "Todas las empresas"}, value="", buscar=True
+        with tarjeta(
+            "Ajusta tu pregunta",
+            "Parámetros cerrados, sin texto libre.",
+            columna=4,
+        ) as panel_filtros:
+            panel_filtros.classes("db-asistente-panel--filtros")
+            controles_zone = ui.element("div").classes(
+                "db-asistente-controles w-full"
             )
-        selectores_zone = ui.column().classes("w-full")
-        boton_orquidea(
-            "Consultar", lambda: asyncio.create_task(consultar())
-        ).props("data-acetato-consultar")
+            boton_orquidea(
+                "Consultar", lambda: asyncio.create_task(consultar())
+            ).props('type="button" data-acetato-consultar')
 
-    rotulo_zone = ui.column().classes("w-full")
-    with rotulo_zone:
-        rotulo_modelo({}, {}, ALIAS_ASISTENTE, sugerencia=True)
+        respuesta_zone = ui.element("div").classes("db-col-8 min-w-0 w-full")
+        with respuesta_zone:
+            fuente_zone = ui.element("div").classes("db-asistente-fuente w-full")
+            with fuente_zone:
+                rotulo_modelo({}, {}, ALIAS_ASISTENTE, sugerencia=True)
+            estado_consulta = ui.element("div").classes("w-full")
+            contenido_respuesta = ui.element("div").classes("w-full")
+            with contenido_respuesta:
+                with tarjeta("Respuesta", "Sugerencia automática", columna=12):
+                    _estado_vacio_compacto(
+                        "Elige una pregunta y pulsa Consultar para ver una respuesta.",
+                        "Los resultados se muestran con su fuente y sus datos.",
+                    )
 
-    respuesta_zone = ui.column().classes("w-full")
-    with respuesta_zone:
-        estado_vacio(
-            "Elige una pregunta y pulsa Consultar para ver una respuesta.",
-            "Los resultados se muestran con su fuente y sus datos.",
-        )
-
-    historial_zone = ui.column().classes("w-full")
-    ui.label("Consultas recientes").classes("acetato-titulo")
-    with historial_zone:
-        estado_vacio("Todavía no hay consultas recientes.", "")
+        with tarjeta(
+            "Consultas recientes", "Guardamos tus últimas cinco consultas.", columna=4
+        ):
+            historial_zone = ui.element("div").classes(
+                "db-asistente-recientes w-full"
+            )
+            with historial_zone:
+                _estado_vacio_compacto("Todavía no hay consultas recientes.", "")
 
     def resaltar() -> None:
         for clave, boton in botones.items():
-            if clave == seleccion["clave"]:
-                boton.classes(add="acetato-asistente-pregunta--activa --activa")
+            activa = clave == seleccion["clave"]
+            clases_boton = "db-asistente-pregunta--activa --activa"
+            if activa:
+                boton.classes(add=clases_boton)
                 boton.props('aria-pressed="true"')
+                opciones_activas[clave].classes(add="db-asistente-opcion--activa")
             else:
-                boton.classes(remove="acetato-asistente-pregunta--activa --activa")
+                boton.classes(remove=clases_boton)
                 boton.props('aria-pressed="false"')
+                opciones_activas[clave].classes(remove="db-asistente-opcion--activa")
 
     def productos_visibles(categoria_id: str = "") -> dict[str, str]:
         catalogo = opciones_ui["catalogo"]
@@ -444,68 +508,84 @@ async def montar_asistente_guiado(
         )
 
     def pintar_selectores() -> None:
+        nonlocal empresa
         controles.clear()
-        selectores_zone.clear()
+        controles_zone.clear()
+        empresa = None
         pregunta = pregunta_por_clave(seleccion["clave"])
         if pregunta is None:
             return
-        with selectores_zone:
+        with controles_zone:
             if not opciones_ui["cargadas"]:
-                estado_vacio(
+                _estado_vacio_compacto(
                     "Las opciones del catálogo no están disponibles.",
                     "Puedes consultar igual; vuelve a intentarlo en unos momentos.",
+                    icono="info",
                 )
-            for nombre in pregunta.get("parametros", ()):
-                if nombre == "anio":
-                    controles["anio"] = selector_orquidea(
-                        "Año",
-                        {"": "Todos los años", **anios_disponibles()},
-                        value=str(date.today().year),
+            if rol == ROL_ADMIN:
+                with ui.element("div").classes("db-asistente-control"):
+                    empresa = selector_orquidea(
+                        "Empresa",
+                        {
+                            "": "Todas las empresas",
+                            **opciones_ui["catalogo"]["empresas"],
+                        },
+                        value="",
                         buscar=False,
                     )
-                elif nombre == "mes":
-                    controles["mes"] = selector_orquidea(
-                        "Mes", MESES, value="", buscar=False
-                    )
-                elif nombre == "categoria":
-                    controles["categoria"] = selector_orquidea(
-                        "Categoría",
-                        {"": "Todas las categorías", **opciones_ui["catalogo"]["categorias"]},
-                        value="",
-                        buscar=True,
-                        on_change=lambda _: actualizar_productos(),
-                    )
-                elif nombre == "producto":
-                    controles["producto"] = selector_orquidea(
-                        "Producto",
-                        {"": "Todos los productos", **productos_visibles()},
-                        value="",
-                        buscar=True,
-                    )
-                elif nombre == "n":
-                    controles["n"] = selector_orquidea(
-                        "Cantidad", CANTIDADES, value="5", buscar=False
-                    )
+            for nombre in pregunta.get("parametros", ()):
+                with ui.element("div").classes("db-asistente-control"):
+                    if nombre == "anio":
+                        controles["anio"] = selector_orquidea(
+                            "Año",
+                            {"": "Todos los años", **anios_disponibles()},
+                            value=str(date.today().year),
+                            buscar=False,
+                        )
+                    elif nombre == "mes":
+                        controles["mes"] = selector_orquidea(
+                            "Mes", MESES, value="", buscar=False
+                        )
+                    elif nombre == "categoria":
+                        controles["categoria"] = selector_orquidea(
+                            "Categoría",
+                            {
+                                "": "Todas las categorías",
+                                **opciones_ui["catalogo"]["categorias"],
+                            },
+                            value="",
+                            buscar=False,
+                            on_change=lambda _: actualizar_productos(),
+                        )
+                    elif nombre == "producto":
+                        controles["producto"] = selector_orquidea(
+                            "Producto",
+                            {"": "Todos los productos", **productos_visibles()},
+                            value="",
+                            buscar=False,
+                        )
+                    elif nombre == "n":
+                        controles["n"] = selector_orquidea(
+                            "Cantidad", CANTIDADES, value="5", buscar=False
+                        )
 
     def pintar_historial() -> None:
         historial_zone.clear()
         recientes = leer_recientes(rol)
         with historial_zone:
             if not recientes:
-                estado_vacio("Todavía no hay consultas recientes.", "")
+                _estado_vacio_compacto("Todavía no hay consultas recientes.", "")
                 return
             for entrada in recientes:
-                with ui.row().classes(
-                    "acetato-asistente-reciente w-full items-center justify-between gap-2"
-                ):
+                with ui.element("div").classes("db-asistente-reciente w-full"):
                     ui.label(str(entrada.get("etiqueta") or "Consulta")).classes(
-                        "acetato-ayuda"
+                        "db-card__subtitulo"
                     )
                     boton_orquidea(
                         "Repetir",
                         lambda item=entrada: asyncio.create_task(repetir(item)),
                         variante="texto",
-                    ).props("data-acetato-repetir")
+                    ).props('type="button" data-acetato-repetir')
 
     def elegir(pregunta: dict[str, Any]) -> None:
         seleccion["clave"] = pregunta["clave"]
@@ -524,14 +604,6 @@ async def montar_asistente_guiado(
             opciones_ui["datos"], rol
         )
         opciones_ui["cargadas"] = True
-        if empresa is not None:
-            empresa.set_options(
-                {
-                    "": "Todas las empresas",
-                    **opciones_ui["catalogo"]["empresas"],
-                },
-                value="",
-            )
         pintar_selectores()
 
     async def cargar_estado() -> None:
@@ -539,8 +611,8 @@ async def montar_asistente_guiado(
             estado_ui["estado"] = await asyncio.to_thread(consultar_estado_api, api)
         except Exception:
             return
-        rotulo_zone.clear()
-        with rotulo_zone:
+        fuente_zone.clear()
+        with fuente_zone:
             rotulo_modelo(
                 estado_ui["estado"], None, ALIAS_ASISTENTE, sugerencia=True
             )
@@ -557,55 +629,75 @@ async def montar_asistente_guiado(
             pregunta, valores, empresa.value if empresa is not None else None
         )
 
-        respuesta_zone.clear()
-        with respuesta_zone:
-            estado_cargando(3)
+        # La respuesta anterior sigue visible mientras llega la nueva: evita
+        # el parpadeo del skeleton heredado.
+        estado_consulta.clear()
+        with estado_consulta:
+            ui.label("Consultando…").classes("db-card__subtitulo")
         try:
             respuesta = await asyncio.to_thread(
                 consultar_api, api, pregunta["intencion"], parametros
             )
         except Exception as error:
-            respuesta_zone.clear()
-            with respuesta_zone:
-                mostrar_error(respuesta_zone, error)
+            estado_consulta.clear()
+            contenido_respuesta.clear()
+            with contenido_respuesta:
+                with tarjeta("Respuesta", "Sugerencia automática", columna=12):
+                    mostrar_error(contenido_respuesta, error)
             return
 
+        estado_consulta.clear()
         modelo = respuesta.get("modelo") if isinstance(respuesta, dict) else None
-        rotulo_zone.clear()
-        with rotulo_zone:
+        fuente_zone.clear()
+        with fuente_zone:
             rotulo_modelo(
                 estado_ui["estado"], modelo, ALIAS_ASISTENTE, sugerencia=True
             )
 
         evaluado = isinstance(respuesta, dict) and bool(respuesta.get("evaluado"))
         resultado = respuesta.get("resultado") if isinstance(respuesta, dict) else None
-        respuesta_zone.clear()
-        with respuesta_zone:
+        contenido_respuesta.clear()
+        with contenido_respuesta:
             if not evaluado:
-                sin_evaluar(
-                    motivo_no_disponible(
+                mensaje = texto_seguro(
+                    resultado.get("respuesta") if isinstance(resultado, dict) else None,
+                    "",
+                )
+                if not mensaje:
+                    mensaje = motivo_no_disponible(
                         resultado,
                         estado_ui["estado"],
                         modelo,
                         ALIAS_ASISTENTE,
-                    ),
-                    titulo="Asistente no disponible",
-                )
+                    )
+                sin_evaluar(mensaje, titulo="Asistente no disponible")
                 return
             intencion = str(
                 resultado.get("intencion")
                 if isinstance(resultado, dict) and resultado.get("intencion")
                 else pregunta["intencion"]
             )
-            ui.label(
-                f"Entendí tu pregunta como: "
-                f"{ETIQUETAS_INTENCION.get(intencion, intencion)}"
-            ).classes("acetato-asistente-entendido w-full")
-            limpio = dict(resultado) if isinstance(resultado, dict) else {}
-            # Ya mostramos la intención en español; no repetimos el valor crudo.
-            limpio.pop("intencion", None)
-            pintar_respuesta_asistente(limpio, titulo="Respuesta")
-            pintar_tabla(resultado)
+            with tarjeta("Respuesta", "Sugerencia automática", columna=12):
+                ui.label(
+                    f"Entendí tu pregunta como: "
+                    f"{ETIQUETAS_INTENCION.get(intencion, intencion)}"
+                ).classes("db-card__subtitulo w-full")
+                badge_texto("Consulta guiada", tono="info", icono="psychology")
+                texto_respuesta = (
+                    texto_seguro(resultado.get("respuesta"), "")
+                    if isinstance(resultado, dict)
+                    else ""
+                )
+                if texto_respuesta:
+                    with ui.element("div").classes("db-asistente-respuesta w-full"):
+                        ui.label(texto_respuesta)
+                else:
+                    _estado_vacio_compacto(
+                        "Todavía no hay una respuesta para mostrar.",
+                        "Prueba con otra pregunta del catálogo.",
+                    )
+                _pintar_cifras(resultado)
+                pintar_tabla(resultado)
 
         guardar_reciente(
             rol,
@@ -655,6 +747,7 @@ async def montar_asistente_guiado(
 
     resaltar()
     pintar_selectores()
+    pintar_historial()
     asyncio.create_task(cargar_opciones())
     asyncio.create_task(cargar_estado())
 

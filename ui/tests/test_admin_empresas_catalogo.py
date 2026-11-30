@@ -7,7 +7,7 @@ from nicegui.testing.user_simulation import user_simulation
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from pages.admin import catalogo, empresas
+from pages.admin import catalogo, empresas, pedidos
 
 
 class ApiEscritura:
@@ -21,6 +21,13 @@ class ApiEscritura:
     def put(self, ruta: str, json: Any = None) -> dict[str, Any]:
         self.llamadas.append(("PUT", ruta, json))
         return {"id": 1}
+
+    def patch(self, ruta: str, json: Any = None) -> dict[str, Any]:
+        self.llamadas.append(("PATCH", ruta, json))
+        return {"id": 1}
+
+    def delete(self, ruta: str) -> None:
+        self.llamadas.append(("DELETE", ruta, None))
 
 
 @pytest.mark.anyio
@@ -206,3 +213,29 @@ def test_admin_catalogo_envia_la_imagen_al_producto_elegido():
     assert enviado["archivo"][0] == "producto.png"
     assert enviado["archivo"][1] == b"contenido"
     assert enviado["archivo"][2] == "image/png"
+
+
+def test_acciones_de_tabla_usan_endpoints_reales():
+    api = ApiEscritura()
+
+    catalogo.cambiar_estado_producto(api, 5, False)
+    catalogo.eliminar_categoria(api, 6)
+    pedidos.actualizar_pedido(api, 7, {"estado": "procesando"})
+    pedidos.eliminar_pedido(api, 8)
+    empresas.eliminar_empresa(api, 9)
+
+    assert api.llamadas == [
+        (
+            "PUT",
+            "/api/v1/admin/catalogo/productos/5/estado",
+            {"activo": False},
+        ),
+        ("DELETE", "/api/v1/admin/catalogo/categorias/6", None),
+        (
+            "PATCH",
+            "/api/v1/admin/pedidos/7",
+            {"estado": "procesando"},
+        ),
+        ("DELETE", "/api/v1/admin/pedidos/8", None),
+        ("DELETE", "/api/v1/admin/empresas/9", None),
+    ]

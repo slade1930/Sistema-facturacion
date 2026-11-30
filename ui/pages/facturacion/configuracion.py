@@ -17,7 +17,8 @@ from components.forms import (
     seccion_formulario,
     texto_amigable,
 )
-from components.layout import datos_negocio, montar_layout
+from components.dashboard import dashboard_admin
+from components.layout import datos_negocio
 from components.shared import estado_vacio
 from state.cliente_api import ClienteApi, ErrorApi
 
@@ -196,7 +197,7 @@ async def pagina_configuracion() -> None:
     await conectar_sesion()
     if not exigir_admin():
         return
-    montar_layout("Configuración del negocio", ruta_activa="/configuracion")
+    dashboard_admin("Configuración del negocio", ruta_activa="/configuracion")
 
     mensajes = ui.column().classes("w-full gap-1")
     contenido = ui.column().classes("w-full gap-2")

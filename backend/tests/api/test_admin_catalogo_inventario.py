@@ -64,6 +64,25 @@ def _crear_producto(
     return respuesta.json()["id"]
 
 
+def test_admin_elimina_categoria_vacia(client):
+    categoria_id = _crear_categoria(client, "Cat Admin Borrable", "tecnologia")
+
+    respuesta = client.delete(f"/api/v1/admin/catalogo/categorias/{categoria_id}")
+
+    assert respuesta.status_code == 204, respuesta.text
+    assert client.get(f"/api/v1/admin/catalogo/categorias/{categoria_id}").status_code == 404
+
+
+def test_admin_no_elimina_categoria_con_productos(client):
+    categoria_id = _crear_categoria(client, "Cat Admin Con Productos", "tecnologia")
+    _crear_producto(client, categoria_id, "SKU-CAT-NO-BORRAR")
+
+    respuesta = client.delete(f"/api/v1/admin/catalogo/categorias/{categoria_id}")
+
+    assert respuesta.status_code == 409, respuesta.text
+    assert client.get(f"/api/v1/admin/catalogo/categorias/{categoria_id}").status_code == 200
+
+
 def test_admin_categorias_con_sector_y_total_de_productos(client):
     categoria_id = _crear_categoria(client, "Cat Admin Catálogo", "tecnologia")
 

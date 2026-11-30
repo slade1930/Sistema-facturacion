@@ -5,7 +5,7 @@ from nicegui import ui
 from components.acetato import ticket_documento
 from components.admin.seguridad import conectar_sesion, exigir_admin
 from components.forms import boton_enlace, boton_orquidea, mostrar_error
-from components.layout import montar_layout
+from components.dashboard import dashboard_admin
 from components.shared import estado_vacio
 from state.cliente_api import ClienteApi, ErrorApi
 
@@ -52,7 +52,7 @@ async def pagina_pedidos_pendientes(limite: int = LIMITE_MAXIMO) -> None:
     await conectar_sesion()
     if not exigir_admin():
         return
-    montar_layout("Pedidos por facturar", ruta_activa="/pedidos/por-facturar")
+    dashboard_admin("Pedidos por facturar", ruta_activa="/pedidos/por-facturar")
 
     limite = min(max(limite, 1), LIMITE_MAXIMO)
 

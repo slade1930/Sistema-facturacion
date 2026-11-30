@@ -14,7 +14,7 @@ from components.forms import (
     selector_orquidea,
     seccion_formulario,
 )
-from components.layout import montar_layout
+from components.dashboard import dashboard_admin
 from components.acetato import ticket_documento
 from components.shared import sello_emitir, ticket_resumen
 from state.cliente_api import ClienteApi, ErrorApi
@@ -187,7 +187,7 @@ async def pagina_nueva() -> None:
     await conectar_sesion()
     if not exigir_admin():
         return
-    montar_layout("Nueva factura", ruta_activa="/facturacion/nueva")
+    dashboard_admin("Nueva factura", ruta_activa="/facturacion/nueva")
 
     guardado = sesion.datos_cliente
     catalogo: dict[str, dict[str, Any]] = {}

@@ -8,9 +8,11 @@ from components.asistente_guiado import (
     consultar_estado,
     consultar_guiada,
     consultar_opciones,
+    leer_recientes,
     montar_asistente_guiado,
+    preguntas_para,
 )
-from components.portal import montar_portal
+from components.dashboard import dashboard, kpi
 from state import auth
 
 
@@ -27,11 +29,36 @@ async def pagina_asistente() -> None:
     if not auth.exigir_sesion():
         return
 
-    montar_portal("Asistente de tu empresa", ruta_activa="/portal/asistente")
     api = auth.cliente_portal()
-    await montar_asistente_guiado(
-        api, rol="empresa", consultar_api=consultar_asistente
-    )
+    with dashboard(
+        "Asistente de tu empresa",
+        ruta_activa="/portal/asistente",
+        subtitulo="Preguntas cerradas sobre tus propios datos.",
+        migas=(("Inicio", "/portal/inicio"), ("Asistente", None)),
+        rol="empresa",
+        buscador=False,
+    ):
+        with ui.element("div").classes("db-ml w-full db-grilla"):
+            kpi(
+                "Preguntas sugeridas",
+                len(preguntas_para("empresa")),
+                icono="quiz",
+                pie="Catálogo cerrado",
+                mostrar_variacion=False,
+                columna=6,
+            )
+            kpi(
+                "Historial",
+                len(leer_recientes("empresa")),
+                icono="history",
+                pie="De 5 como máximo",
+                mostrar_variacion=False,
+                columna=6,
+            )
+        with ui.element("div").classes("db-ml w-full"):
+            await montar_asistente_guiado(
+                api, rol="empresa", consultar_api=consultar_asistente
+            )
 
 
 __all__ = [
