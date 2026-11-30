@@ -964,6 +964,33 @@ body.body--dark .db-shell .orq-admin-alerta { background: var(--db-neutral-800);
   body.body--dark .db-shell .orq-tabla thead tr th {
     background: var(--db-neutral-800) !important;
   }
+
+  /* Quasar convierte `stack-label` en q-field--float, nunca en
+     q-field--stack-label. La etiqueta queda flotando dentro del control y
+     ACETATO la reduce demasiado: aquí la mostramos como texto fijo. */
+  .db-shell .orq-campo.q-field--labeled .q-field__label {
+    position: static !important;
+    height: auto !important;
+    max-width: none !important;
+    padding: 0 0 4px !important;
+    transform: none !important;
+    color: var(--db-neutral-500) !important;
+    font-size: 11px !important;
+    line-height: 1.25 !important;
+    white-space: normal !important;
+  }
+
+  .db-shell .orq-campo.q-field--labeled .q-field__control,
+  .db-shell .orq-campo.q-field--labeled .q-field__control-container,
+  .db-shell .orq-campo.q-field--labeled .q-field__native,
+  .db-shell .orq-campo.q-field--labeled .q-field__input {
+    padding-top: 0 !important;
+    padding-bottom: 0 !important;
+  }
+
+  body.body--dark .db-shell .orq-campo.q-field--labeled .q-field__label {
+    color: var(--db-neutral-300) !important;
+  }
 }
 
 @media (max-width: 1024px) {
@@ -1014,4 +1041,172 @@ body.body--dark .db-shell .orq-admin-alerta { background: var(--db-neutral-800);
     transition: none;
   }
   .db-skeleton { animation: none; }
+}
+
+/* Formularios y barras de acciones compartidas en administración. */
+.db-forma { display: flex; flex-direction: column; gap: 14px; }
+.db-forma__seccion {
+  min-width: 0;
+  padding: 18px;
+  border: 1px solid var(--db-neutral-200);
+  border-radius: var(--db-radius-lg);
+  background: var(--db-surface);
+  box-shadow: var(--db-shadow-card);
+}
+.db-forma__titulo { margin: 0 0 4px; font-size: 15px; font-weight: 650; }
+.db-forma__ayuda { margin: 0 0 14px; color: var(--db-neutral-500); font-size: 12px; }
+.db-forma__rejilla {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  gap: 12px 16px;
+  align-items: end;
+}
+.db-forma__filtros {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: end;
+  padding: 14px 18px;
+  border: 1px solid var(--db-neutral-200);
+  border-radius: var(--db-radius-lg);
+  background: var(--db-surface);
+}
+.db-forma__acciones {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 14px;
+  padding-top: 14px;
+  border-top: 1px solid var(--db-neutral-100);
+}
+.db-forma__nota { color: var(--db-neutral-500); font-size: 12px; }
+.db-campo { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.db-campo__etiqueta { color: var(--db-neutral-500); font-size: 11px; font-weight: 600; }
+.db-campo__ayuda { color: var(--db-neutral-500); font-size: 11px; }
+
+.db-acciones-fila {
+  min-height: 40px;
+  margin: 10px 0;
+  padding: 6px 12px;
+  border: 1px solid var(--db-neutral-200);
+  border-radius: var(--db-radius-md);
+  background: var(--db-neutral-50);
+}
+.db-acciones-fila__ayuda { flex: 1 1 auto; color: var(--db-neutral-500); font-size: 12px; }
+.db-acciones-fila__movil { justify-content: flex-start !important; gap: 6px !important; }
+.db-tabla--acciones tbody tr { cursor: pointer; }
+
+body.body--dark .db-forma__seccion,
+body.body--dark .db-forma__filtros,
+body.body--dark .db-acciones-fila { border-color: var(--db-neutral-800); }
+body.body--dark .db-forma__filtros,
+body.body--dark .db-acciones-fila { background: var(--db-neutral-900); }
+body.body--dark .db-forma__acciones { border-top-color: var(--db-neutral-800); }
+
+/* Asistente guiado: preguntas en rejilla y respuesta jerárquica. */
+.db-asistente { align-items: start; }
+.db-asistente > .db-card { min-width: 0; }
+.db-asistente-panel--filtros { position: sticky; top: 80px; }
+.db-asistente-grupo {
+  margin-top: 14px;
+  padding-top: 14px;
+  border-top: 1px solid var(--db-neutral-100);
+}
+.db-asistente-grupo:first-child { margin-top: 0; padding-top: 0; border-top: 0; }
+.db-asistente-opciones {
+  display: grid;
+  gap: 8px;
+  grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+}
+.db-asistente-opcion {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  padding: 10px 12px;
+  border: 1px solid var(--db-neutral-200);
+  border-radius: var(--db-radius-md);
+  background: var(--db-surface);
+  transition: border-color 150ms ease, background 150ms ease;
+}
+.db-asistente-opcion:hover {
+  border-color: var(--db-primary-border);
+  background: var(--db-primary-soft);
+}
+.db-asistente-opcion--activa {
+  border-color: var(--db-primary);
+  background: var(--db-primary-soft);
+  box-shadow: inset 3px 0 0 var(--db-primary);
+}
+.db-shell .db-asistente-pregunta {
+  justify-content: flex-start !important;
+  padding: 0 !important;
+  min-height: 0 !important;
+  border: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  color: var(--db-neutral-800) !important;
+  font-size: 13px !important;
+  text-align: left !important;
+}
+.db-asistente-ayuda {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  color: var(--db-neutral-500);
+  font-size: 11px;
+  line-height: 1.35;
+}
+.db-asistente-controles { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-end; }
+.db-asistente-control { flex: 1 1 160px; min-width: 150px; }
+.db-asistente-fuente { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+.db-asistente-respuesta {
+  padding: 12px 14px;
+  border-left: 3px solid var(--db-primary);
+  border-radius: var(--db-radius-md);
+  background: var(--db-primary-soft);
+  color: var(--db-neutral-800);
+  font-size: 14px;
+  line-height: 1.5;
+}
+.db-asistente-cifras { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.db-asistente-cifra {
+  padding: 6px 10px;
+  border-radius: var(--db-radius-sm);
+  background: var(--db-neutral-50);
+  color: var(--db-neutral-700);
+  font-size: 13px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.db-asistente-recientes { display: grid; }
+.db-asistente-reciente {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--db-neutral-100);
+}
+.db-asistente-reciente:last-child { border-bottom: 0; }
+.db-estado-vacio--compacto { min-height: 96px; padding: 12px; }
+
+body.body--dark .db-asistente-grupo { border-top-color: var(--db-neutral-800); }
+body.body--dark .db-asistente-opcion { border-color: var(--db-neutral-700); background: var(--db-neutral-900); }
+body.body--dark .db-asistente-opcion:hover,
+body.body--dark .db-asistente-opcion--activa { background: var(--db-primary-soft); }
+body.body--dark .db-shell .db-asistente-pregunta { color: var(--db-neutral-100) !important; }
+body.body--dark .db-asistente-respuesta { color: var(--db-neutral-100); }
+body.body--dark .db-asistente-cifra { background: var(--db-neutral-800); color: var(--db-neutral-100); }
+body.body--dark .db-asistente-reciente { border-bottom-color: var(--db-neutral-800); }
+
+@media (max-width: 1024px) {
+  .db-asistente > .db-card { grid-column: span 12; }
+  .db-asistente-panel--filtros { position: static; }
+}
+
+@media (max-width: 768px) {
+  .db-asistente-opciones { grid-template-columns: 1fr; }
+  .db-asistente-control { flex-basis: 100%; }
 }
