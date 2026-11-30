@@ -197,6 +197,37 @@ def test_la_factura_del_portal_descarga_el_pdf_del_backend() -> None:
     assert api.llamadas == [("/api/v1/facturas/9/pdf", {})]
 
 
+@pytest.mark.anyio
+async def test_la_factura_reciente_muestra_la_confirmacion_de_la_compra(
+    monkeypatch: Any,
+) -> None:
+    _sesion_empresa(monkeypatch)
+    api = ApiFalsa(
+        {
+            "/facturas/8": {
+                "id": 8,
+                "numero_serie": "FAC-2026-0010",
+                "fecha": "2026-11-30T10:00:00",
+                "cliente_nombre": "Empresa Uno",
+                "estado": "emitida",
+                "itbms": "0.00",
+                "total": "25.00",
+                "lineas": [],
+            }
+        }
+    )
+    monkeypatch.setattr(auth, "cliente_portal", lambda: api)
+
+    async with user_simulation(
+        root=lambda: factura_detalle.pagina_factura_detalle_empresa(
+            factura_id=8, confirmada="1"
+        )
+    ) as user:
+        await user.open("/")
+        await user.should_see("Compra confirmada. Tu factura ya está lista.")
+        await user.should_see("FAC-2026-0010")
+
+
 def test_el_cambio_de_clave_sigue_enviando_la_clave_nueva(monkeypatch: Any) -> None:
     vistos: dict[str, str] = {}
 

@@ -439,6 +439,17 @@ body.body--dark .db-kpi__valor {
 body.body--dark .db-badge--alerta { color: #FCD34D; }
 body.body--dark .db-badge--info { color: #93C5FD; }
 
+.db-aviso {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 14px;
+  border-radius: var(--db-radius-md);
+  background: rgba(22, 163, 74, .12);
+  color: var(--db-success);
+  font-weight: 600;
+}
+
 .db-estado-vacio {
   display: flex;
   flex-direction: column;

@@ -2,7 +2,6 @@
 
 import asyncio
 from typing import Any
-from urllib.parse import urlencode
 from uuid import uuid4
 
 from nicegui import ui
@@ -193,20 +192,17 @@ async def pagina_carrito_empresa() -> None:
             clave_compra["valor"] = None
             actualizar_contador(carrito)
             with mensajes:
-                ui.label("Compra confirmada. Tu factura ya está lista.").classes(
-                    "orq-aviso-pedidos"
+                notificar("Compra confirmada. Tu factura ya está lista.")
+                factura_id = respuesta.get("factura_id")
+                if factura_id in (None, ""):
+                    mensaje_error(
+                        "La compra se registró, pero no pudimos abrir la factura. "
+                        "Revísala en Mis facturas."
+                    )
+                    return
+                ui.navigate.to(
+                    f"/portal/factura-detalle?factura_id={factura_id}&confirmada=1"
                 )
-            consulta = urlencode(
-                {
-                    "factura_id": respuesta.get("factura_id") or "",
-                    "pedido_id": respuesta.get("pedido_id") or "",
-                    "numero_serie": respuesta.get("numero_serie") or "",
-                    "total": respuesta.get("total") or "",
-                    "creado_en": respuesta.get("creado_en") or "",
-                    "reutilizada": "1" if respuesta.get("reutilizada") else "0",
-                }
-            )
-            ui.navigate.to(f"/portal/compra-exitosa?{consulta}")
 
         def quitar(indice: int) -> None:
             if not (0 <= indice < len(carrito)):

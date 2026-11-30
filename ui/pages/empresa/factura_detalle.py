@@ -28,7 +28,9 @@ def descargar_pdf(api: Any, factura_id: int) -> bytes:
 
 
 @ui.page("/portal/factura-detalle")
-async def pagina_factura_detalle_empresa(factura_id: int | None = None) -> None:
+async def pagina_factura_detalle_empresa(
+    factura_id: int | None = None, confirmada: str | None = None
+) -> None:
     await auth.conectar()
     if not auth.exigir_sesion():
         return
@@ -41,7 +43,13 @@ async def pagina_factura_detalle_empresa(factura_id: int | None = None) -> None:
     ):
         api = auth.cliente_portal()
         mensajes = ui.column().classes("w-full")
+        aviso = ui.element("div").classes("w-full")
         resultado = ui.element("div").classes("w-full")
+        if str(confirmada) in ("1", "true", "True"):
+            with aviso:
+                ui.label("Compra confirmada. Tu factura ya está lista.").classes(
+                    "db-aviso"
+                )
         if factura_id is None:
             with resultado:
                 estado_vacio_dashboard(
