@@ -1,5 +1,6 @@
 """Componentes propios de las pantallas del administrador; etapa C2."""
 
+from components.admin.acciones_fila import AccionesFila
 from components.admin.api import cliente_admin
 from components.admin.constantes import (
     ESTADOS_PEDIDO_ADMIN,
@@ -18,6 +19,7 @@ from components.admin.tarjetas import tarjetas_admin
 
 __all__ = [
     "ESTADOS_PEDIDO_ADMIN",
+    "AccionesFila",
     "OPCIONES_ESTADO",
     "OPCIONES_STOCK",
     "SECCIONES_ADMIN",
