@@ -5,9 +5,8 @@ from typing import Any
 
 from nicegui import ui
 
-from components.cliente import tarjeta_producto
+from components.cliente import tarjeta_oferta, tarjeta_producto
 from components.dashboard import (
-    badge_texto,
     dashboard,
     estado_vacio_dashboard,
     esqueleto_dashboard,
@@ -113,12 +112,14 @@ async def pagina_catalogo_empresa() -> None:
                         f"{len(descuentos)} productos con descuento"
                         + (f" · {sector}" if sector else ""),
                     ):
-                        with ui.row().classes("db-acciones w-full flex-wrap"):
+                        with ui.element("div").classes("db-ofertas grid gap-2 w-full"):
                             for producto in descuentos[:4]:
-                                badge_texto(
-                                    f"{producto.get('nombre') or 'Producto'} · "
-                                    f"−{producto.get('descuento_pct')} %",
-                                    tono="exito",
+                                tarjeta_oferta(
+                                    producto,
+                                    envases=opciones_empaque(producto),
+                                    al_elegir=lambda elegido, envase: agregar(
+                                        elegido, 1.0, envase
+                                    ),
                                 )
             if not datos:
                 with productos:

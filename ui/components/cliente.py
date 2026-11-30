@@ -6,7 +6,7 @@ tablas y formularios del dashboard. No se calculan cifras ni se inventan estados
 
 from __future__ import annotations
 
-from decimal import Decimal, InvalidOperation
+from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 from typing import Any, Callable, Iterable, Mapping, Sequence
 from urllib.parse import quote
 
@@ -17,7 +17,7 @@ from components.dashboard.formatos import fecha_hora, moneda, numero, texto
 from components.dashboard.tablas import columna, tabla_dashboard
 
 
-def _url_imagen(valor: Any) -> str | None:
+def url_imagen(valor: Any) -> str | None:
     """Convierte la ruta guardada en una URL segura para la tarjeta."""
     dato = str(valor or "").strip()
     if not dato or ".." in dato or "\\" in dato:
@@ -37,6 +37,64 @@ def _decimal(valor: Any) -> Decimal:
         return Decimal("0")
 
 
+def _precio_con_descuento(valor: Any, descuento: Decimal) -> Decimal | None:
+    """Precio neto con el mismo redondeo que usa el backend."""
+    if valor is None or str(valor).strip() == "":
+        return None
+    try:
+        precio = Decimal(str(valor))
+    except (InvalidOperation, TypeError, ValueError):
+        return None
+    if descuento <= 0:
+        return None
+    neto = precio * (Decimal("100") - descuento) / Decimal("100")
+    return neto.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+
+
+def _primera_presentacion(envases: Mapping[Any, str] | None) -> str | None:
+    primera = next(iter(dict(envases or {})), None)
+    return None if primera is None else str(primera)
+
+
+def tarjeta_oferta(
+    producto: Mapping[str, Any],
+    *,
+    al_elegir: Callable[[dict[str, Any], str], None],
+    envases: Mapping[Any, str] | None = None,
+) -> Any:
+    """Miniatura seleccionable de una oferta real del sector."""
+    descuento = _decimal(producto.get("descuento_pct"))
+    presentacion = _primera_presentacion(envases)
+    claves = {
+        "caja": "precio_caja",
+        "media_caja": "precio_media_caja",
+        "unidad": "precio_unidad",
+    }
+    precio = producto.get(claves.get(presentacion or "", "precio_caja"))
+    neto = _precio_con_descuento(precio, descuento)
+    with ui.element("article").classes(
+        "db-card db-oferta flex items-center gap-3 p-2 w-full"
+    ) as oferta:
+        url = url_imagen(producto.get("imagen"))
+        if url:
+            imagen = ui.image(url).classes("w-16 h-16 rounded object-cover")
+            imagen.props["alt"] = str(producto.get("nombre") or "Producto")
+        with ui.element("div").classes("min-w-0 flex-1"):
+            ui.label(str(producto.get("nombre") or "Producto")).classes(
+                "db-card__titulo"
+            )
+            ui.label(
+                f"−{numero(descuento, 0)} % · {moneda(neto if neto is not None else precio)}"
+            ).classes("db-card__subtitulo")
+        if presentacion and al_elegir:
+            ui.button(
+                "Elegir",
+                icon="local_offer",
+                on_click=lambda: al_elegir(dict(producto), presentacion),
+            ).props("dense").classes("db-boton-suave")
+    return oferta
+
+
 def tarjeta_producto(
     producto: Mapping[str, Any],
     *,
@@ -45,11 +103,25 @@ def tarjeta_producto(
     disponible: bool = True,
 ) -> Any:
     """Ficha de catálogo con imagen, precios reales y control de compra."""
-    with ui.element("article").classes("db-card db-producto") as ficha:
-        url = _url_imagen(producto.get("imagen"))
+    descuento = _decimal(producto.get("descuento_pct"))
+    oferta = descuento > 0
+    with ui.element("article").classes("db-card db-producto relative") as ficha:
+        url = url_imagen(producto.get("imagen"))
         if url:
-            imagen = ui.image(url).classes("db-producto__imagen")
-            imagen.props["alt"] = str(producto.get("nombre") or "Producto")
+            with ui.element("div").classes("db-producto__media relative w-full"):
+                imagen = ui.image(url).classes("db-producto__imagen")
+                imagen.props["alt"] = str(producto.get("nombre") or "Producto")
+                presentacion_oferta = _primera_presentacion(envases)
+                if oferta and disponible and al_agregar and presentacion_oferta:
+                    ui.button(
+                        f"−{numero(descuento, 0)} % · Añadir",
+                        icon="local_offer",
+                        on_click=lambda: al_agregar(
+                            dict(producto), 1.0, presentacion_oferta
+                        ),
+                    ).props("dense").classes(
+                        "db-producto__oferta absolute top-0 right-0 m-2 z-10"
+                    )
         if not disponible:
             badge_texto("No disponible", tono="neutro")
         marca = str(producto.get("marca") or "").strip()
@@ -64,8 +136,7 @@ def tarjeta_producto(
         detalles_filtrados = [dato for dato in detalles if dato]
         if detalles_filtrados:
             ui.label(" · ".join(detalles_filtrados)).classes("db-producto__razon")
-        descuento = _decimal(producto.get("descuento_pct"))
-        if descuento > 0:
+        if oferta:
             badge_texto(f"−{numero(descuento, 0)} %", tono="exito")
 
         with ui.element("div").classes("db-producto__precios w-full"):
@@ -74,10 +145,19 @@ def tarjeta_producto(
                 ("Caja", "precio_caja"),
                 ("Media caja", "precio_media_caja"),
             ):
-                if producto.get(clave) is not None:
+                valor = producto.get(clave)
+                if valor is not None:
                     with ui.row().classes("db-producto__pie w-full"):
                         ui.label(etiqueta).classes("db-card__subtitulo")
-                        ui.label(moneda(producto.get(clave))).classes("db-precio")
+                        if oferta:
+                            ui.label(moneda(valor)).classes(
+                                "db-precio line-through opacity-60"
+                            )
+                            ui.label(
+                                moneda(_precio_con_descuento(valor, descuento))
+                            ).classes("db-precio")
+                        else:
+                            ui.label(moneda(valor)).classes("db-precio")
 
         if envases and al_agregar:
             with ui.element("div").classes("db-producto__acciones w-full"):
@@ -227,5 +307,7 @@ __all__ = [
     "documento_cliente",
     "detalle_pedido",
     "resumen_compra",
+    "tarjeta_oferta",
     "tarjeta_producto",
+    "url_imagen",
 ]
