@@ -88,12 +88,60 @@ def test_las_fuentes_de_las_acciones_del_portal_usan_endpoints_reales() -> None:
     )
 
 
+def _sesion_empresa(monkeypatch: Any) -> None:
+    monkeypatch.setattr(auth, "token", lambda: "token-de-prueba")
+    monkeypatch.setattr(
+        auth,
+        "datos_usuario",
+        lambda: {
+            "rol": "empresa",
+            "cuenta_id": 3,
+            "empresa": {"id": 7, "nombre": "Empresa Uno", "sector": "tecnologia"},
+        },
+    )
+
+    async def conectar() -> None:
+        return None
+
+    monkeypatch.setattr(auth, "conectar", conectar)
+
+
 def test_catalogo_envia_busqueda_y_categoria_al_backend() -> None:
     api = ApiFalsa({"/productos": []})
     catalogo.listar_productos(api, "teclado", 7)
     assert api.llamadas == [
         ("/api/v1/productos", {"params": {"busqueda": "teclado", "categoria_id": 7}})
     ]
+
+
+@pytest.mark.anyio
+async def test_catalogo_muestra_tarjetas_con_sus_imagenes(monkeypatch: Any) -> None:
+    _sesion_empresa(monkeypatch)
+    api = ApiFalsa(
+        {
+            "/categorias": [{"id": 7, "nombre": "Tecnología"}],
+            "/productos": [
+                {
+                    "id": 125,
+                    "nombre": "Teclado Compacto Táctil BT",
+                    "imagen": "media/sup-teclado.png",
+                    "sku": "TEC-125",
+                    "precio_caja": "25.00",
+                    "precio_unidad": "25.00",
+                    "descuento_pct": "10",
+                    "estado_activo": True,
+                }
+            ],
+        }
+    )
+    monkeypatch.setattr(auth, "cliente_portal", lambda: api)
+
+    async with user_simulation(root=catalogo.pagina_catalogo_empresa) as user:
+        await user.open("/")
+        await user.should_see("Teclado Compacto Táctil BT")
+        origenes = [elemento.props.get("src") for elemento in user.find(ui.image).elements]
+
+    assert "/media/sup-teclado.png" in origenes
 
 
 def test_facturas_envia_filtros_y_muestra_solo_datos_recibidos() -> None:

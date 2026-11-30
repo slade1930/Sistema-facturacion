@@ -132,14 +132,14 @@ async def pagina_catalogo_empresa() -> None:
                 ui.label(f"{len(datos)} productos disponibles").classes(
                     "db-card__subtitulo w-full"
                 )
-            for producto in datos:
-                ficha = tarjeta_producto(
-                    producto,
-                    al_agregar=agregar,
-                    envases=opciones_empaque(producto),
-                    disponible=bool(producto.get("estado_activo", True)),
-                )
-                ficha.classes("db-col-3")
+                for producto in datos:
+                    ficha = tarjeta_producto(
+                        producto,
+                        al_agregar=agregar,
+                        envases=opciones_empaque(producto),
+                        disponible=bool(producto.get("estado_activo", True)),
+                    )
+                    ficha.classes("db-col-3")
 
         async def cargar() -> None:
             mensajes.clear()
