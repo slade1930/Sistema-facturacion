@@ -10,7 +10,7 @@ from collections import defaultdict
 from decimal import Decimal, InvalidOperation
 from typing import Any
 
-from nicegui import ui
+from nicegui import app, ui
 
 from components.admin import (
     cliente_admin,
@@ -34,6 +34,7 @@ from components.dashboard import (
     tarjeta,
 )
 from components.dashboard import formatos
+from components.dashboard.kpis import actualizar_valor_kpi
 from components.forms import mostrar_error, selector_orquidea
 from state.cliente_api import ErrorApi
 
@@ -87,6 +88,53 @@ def listar_sugerencias(api: Any, limite: int = 5) -> list[dict[str, Any]]:
     if isinstance(respuesta, dict):
         return list(respuesta.get("items") or [])
     return list(respuesta or [])
+
+
+# La bandeja escribe esta misma clave al guardar una revisión. `app.storage.user`
+# se comparte entre pestañas del mismo usuario; el sondeo al endpoint real cubre
+# también cambios hechos en otra sesión. Si la API de pruebas no ofrece la ruta,
+# el sondeo pasa desapercibido: conserva la última cifra conocida y sigue esperando.
+CLAVE_PENDIENTES = "db_anomalias_pendientes"
+INTERVALO_SONDEO = 1.0
+
+
+def contar_pendientes(api: Any) -> int | None:
+    """Lee el `total` de pendientes del endpoint permitido, sin inventarlo."""
+    try:
+        respuesta = api.get(
+            "/api/v1/admin/ml/anomalias",
+            params={
+                "limite": 1,
+                "solo_sugerencias": "true",
+                "estado_revision": "pendiente",
+            },
+        )
+    except Exception:
+        return None
+    if not isinstance(respuesta, dict):
+        return None
+    try:
+        return max(0, int(float(respuesta.get("total"))))
+    except (TypeError, ValueError, OverflowError):
+        return None
+
+
+def leer_pendientes() -> int | None:
+    try:
+        valor = app.storage.user.get(CLAVE_PENDIENTES)
+    except Exception:
+        return None
+    try:
+        return max(0, int(float(valor)))
+    except (TypeError, ValueError, OverflowError):
+        return None
+
+
+def guardar_pendientes(total: Any) -> None:
+    try:
+        app.storage.user[CLAVE_PENDIENTES] = max(0, int(float(total)))
+    except Exception:
+        pass
 
 
 def _parametros(clave_periodo: str) -> dict[str, Any]:
@@ -161,8 +209,10 @@ async def _construir_panel() -> None:
 
     mensajes = ui.column().classes("w-full")
     api = cliente_admin()
+    cliente_ui = ui.context.client
     datos: dict[str, Any] = {}
     periodo_actual = {"clave": "todo"}
+    vista: dict[str, Any] = {"valor_anomalias": None}
 
     with dashboard(
         "Panel de control",
@@ -221,6 +271,9 @@ async def _construir_panel() -> None:
             datos["productos"] = productos if isinstance(productos, dict) else {}
             datos["pronostico"] = pronostico if isinstance(pronostico, dict) else {}
             datos["sugerencias"] = sugerencias or []
+            datos["pendientes"] = contar_pendientes(api)
+            if datos["pendientes"] is not None:
+                guardar_pendientes(datos["pendientes"])
 
             # Consultas auxiliares opcionales: si el backend no las expone, se
             # muestra el estado vacío en lugar de inventar cifras.
@@ -263,6 +316,14 @@ async def _construir_panel() -> None:
                 ingresos_periodo / facturas_periodo if facturas_periodo else Decimal("0")
             )
             evaluado = bool(pronostico.get("evaluado"))
+            pendientes = datos.get("pendientes")
+            if pendientes is None:
+                pendientes = leer_pendientes()
+            numero_anomalias = (
+                pendientes
+                if pendientes is not None
+                else int(resumen.get("facturas_en_revision") or 0)
+            )
 
             cifras_zone.clear()
             with cifras_zone:
@@ -284,12 +345,14 @@ async def _construir_panel() -> None:
                     icono="business",
                     pie=f"De {int(resumen.get('empresas_total') or 0)} registradas",
                 )
-                kpi(
+                valor_anomalias = kpi(
                     "Anomalías",
-                    int(resumen.get("facturas_en_revision") or 0),
+                    numero_anomalias,
                     icono="report_problem",
                     pie="Sugerencias de revisión",
                 )
+                valor_anomalias.mark("kpi-anomalias-valor")
+                vista["valor_anomalias"] = valor_anomalias
                 kpi(
                     "Ticket promedio",
                     formatos.moneda(ticket),
@@ -430,12 +493,28 @@ async def _construir_panel() -> None:
                         "orq-boton orq-boton--texto"
                     )
 
+        async def sondear_anomalias() -> None:
+            """Refresca solo la cifra: la revisión puede venir de otra pestaña."""
+            total = await asyncio.to_thread(contar_pendientes, api)
+            if total is None:
+                total = leer_pendientes()
+            if total is None:
+                return
+            with cliente_ui:
+                etiqueta = vista.get("valor_anomalias")
+                if etiqueta is None or etiqueta.is_deleted:
+                    return
+                actualizar_valor_kpi(etiqueta, total)
+                datos["pendientes"] = total
+                guardar_pendientes(total)
+
         def cambiar_periodo(evento: Any) -> None:
             periodo_actual["clave"] = str(evento.value or "todo")
             asyncio.create_task(cargar())
 
         selector.on_value_change(cambiar_periodo)
         asyncio.create_task(cargar())
+        ui.timer(INTERVALO_SONDEO, sondear_anomalias)
 
 
 @ui.page("/admin/panel")
@@ -449,10 +528,14 @@ async def pagina_admin() -> None:
 
 
 __all__ = [
+    "CLAVE_PENDIENTES",
     "consultar_ingresos",
     "consultar_productos",
     "consultar_pronostico",
     "consultar_resumen",
+    "contar_pendientes",
+    "guardar_pendientes",
+    "leer_pendientes",
     "listar_sugerencias",
     "pagina_admin",
     "pagina_panel",

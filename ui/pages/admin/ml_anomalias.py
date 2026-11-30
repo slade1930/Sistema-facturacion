@@ -2,15 +2,17 @@
 
 La revisión ya no recarga la bandeja: el botón muestra su propio indicador,
 se confirma con una nota opcional y la fila se actualiza con la respuesta real
-del backend (quién y cuándo). La capa visual usa el sistema de dashboards; las
-rutas, los filtros y las exportaciones siguen siendo los mismos.
+del backend (quién y cuándo). Cada fila abre un detalle con esos mismos datos y
+deja un aviso permanente una vez corregida; el panel lee el contador compartido.
+La capa visual usa el sistema de dashboards; las rutas, los filtros y las
+exportaciones siguen siendo los mismos.
 """
 
 import asyncio
 from datetime import datetime, timezone
 from typing import Any
 
-from nicegui import ui
+from nicegui import app, ui
 
 from components.admin import (
     cliente_admin,
@@ -90,6 +92,10 @@ ETIQUETAS_ACCION = {
     "escalada": "escalada",
 }
 
+# Misma clave y mismo contrato que el panel: el total lo da el backend.
+CLAVE_PENDIENTES = "db_anomalias_pendientes"
+MENSAJE_CORREGIDO = "esta anomalia se ha corregido"
+
 
 def consultar_estado(api: Any) -> Any:
     return api.get("/api/v1/ml/estado")
@@ -159,6 +165,86 @@ def resumen_revision(item: dict[str, Any]) -> str:
     return f"Revisada: {estado} · {quien} · {cuando}"
 
 
+def esta_corregido(item: dict[str, Any]) -> bool:
+    revision = item.get("revision")
+    return (
+        isinstance(revision, dict)
+        and str(revision.get("estado") or "") in {"revisada_legitima", "escalada"}
+    )
+
+
+def _puntaje_legible(valor: Any) -> str:
+    texto = texto_seguro(valor, "")
+    if not texto:
+        return "—"
+    return texto[:-3] if texto.endswith(".00") else texto
+
+
+def lineas_detalle(item: dict[str, Any]) -> list[str]:
+    """Detalla solo lo que viene en el item; nada se calcula ni se inventa."""
+    visible = fila_visible(item)
+    revision = item.get("revision")
+    revision = revision if isinstance(revision, dict) else {}
+    lineas = [
+        f"Número de factura: {visible['numero_serie']}",
+        f"Fecha: {visible['fecha']}",
+        f"Cliente: {visible['cliente_nombre']}",
+        f"Total: {visible['total']}",
+        f"Puntaje: {_puntaje_legible(visible['puntaje_anomalia'])} / 100",
+        f"Motivo: {visible['motivo_anomalia']}",
+        f"Estado contable: {visible['estado_contable']}",
+        f"Revisión: {resumen_revision(item)}",
+        f"Revisado por: {visible['revisado_por']}",
+        f"Revisado en: {visible['revisado_en']}",
+    ]
+    nota = texto_seguro(revision.get("nota"), "")
+    if nota:
+        lineas.append(f"Nota: {nota}")
+    mensaje = texto_seguro(item.get("mensaje"), "")
+    if mensaje:
+        lineas.append(f"Mensaje: {mensaje}")
+    return lineas
+
+
+def contar_pendientes(api: Any) -> int | None:
+    """Cuenta pendientes con el endpoint existente; fallo silencioso."""
+    try:
+        respuesta = api.get(
+            "/api/v1/admin/ml/anomalias",
+            params={
+                "limite": 1,
+                "solo_sugerencias": "true",
+                "estado_revision": "pendiente",
+            },
+        )
+    except Exception:
+        return None
+    if not isinstance(respuesta, dict):
+        return None
+    try:
+        return max(0, int(float(respuesta.get("total"))))
+    except (TypeError, ValueError, OverflowError):
+        return None
+
+
+def leer_pendientes() -> int | None:
+    try:
+        valor = app.storage.user.get(CLAVE_PENDIENTES)
+    except Exception:
+        return None
+    try:
+        return max(0, int(float(valor)))
+    except (TypeError, ValueError, OverflowError):
+        return None
+
+
+def guardar_pendientes(total: Any) -> None:
+    try:
+        app.storage.user[CLAVE_PENDIENTES] = max(0, int(float(total)))
+    except Exception:
+        pass
+
+
 @ui.page("/admin/ml/anomalias")
 async def pagina_anomalias() -> None:
     await conectar_sesion()
@@ -210,8 +296,25 @@ async def pagina_anomalias() -> None:
                 esqueleto_dashboard(1)
 
             desplazamiento = {"valor": 0}
-            estado_ui: dict[str, Any] = {"items": [], "ocupados": set(), "etiquetas": {}}
+            estado_ui: dict[str, Any] = {
+                "items": [],
+                "ocupados": set(),
+                "etiquetas": {},
+                "corregidos": {},
+            }
             pendiente: dict[str, Any] = {"factura_id": None, "accion": "", "botones": []}
+            detalle_actual: dict[str, Any] = {"item": None}
+
+            with ui.dialog() as dialogo_detalle, ui.card().classes("db-card w-full max-w-lg"):
+                ui.label("Detalle de la anomalía").classes("db-card__titulo")
+                ui.label(
+                    "Datos entregados por el backend; la decisión contable sigue siendo tuya."
+                ).classes("db-card__subtitulo")
+                detalle_zone = ui.element("div").classes("db-forma w-full")
+                with ui.row().classes("w-full justify-end"):
+                    boton_orquidea(
+                        "Cerrar", dialogo_detalle.close, variante="secundario"
+                    )
 
             with ui.dialog() as dialogo, ui.card().classes("db-card w-full max-w-md"):
                 ui.label("Confirmar revisión").classes("db-card__titulo")
@@ -294,12 +397,15 @@ async def pagina_anomalias() -> None:
                             icono="report_problem",
                         )
                         return
-                    tabla_dashboard(
+                    tabla = tabla_dashboard(
                         [fila_visible(item) for item in estado_ui["items"]],
                         COLUMNAS_VISUAL,
                         row_key="numero_serie",
                         pagination=int(por_pagina.value or 20),
+                        seleccion=al_seleccionar,
                     )
+                    if tabla is not None:
+                        tabla.props("selection=single")
 
             def abrir_dialogo(
                 factura_id: int, accion: str, botones: list[Any]
@@ -321,11 +427,63 @@ async def pagina_anomalias() -> None:
                     pendiente["botones"],
                 )
 
+            def pintar_detalle(item: dict[str, Any] | None) -> None:
+                detalle_zone.clear()
+                with detalle_zone:
+                    if item is None:
+                        estado_vacio_dashboard(
+                            "No hay datos de esta anomalía.",
+                            "Abre una fila de la bandeja para ver el detalle.",
+                            icono="report_problem",
+                        )
+                        return
+                    for linea in lineas_detalle(item):
+                        ui.label(linea).classes("db-forma__nota")
+                    if esta_corregido(item):
+                        ui.label(MENSAJE_CORREGIDO).classes("db-asistente-respuesta")
+
+            def abrir_detalle(item: dict[str, Any]) -> None:
+                detalle_actual["item"] = item
+                pintar_detalle(item)
+                dialogo_detalle.open()
+
+            def al_seleccionar(evento: Any) -> None:
+                seleccion = getattr(evento, "selection", None) or []
+                if not seleccion or not isinstance(seleccion[0], dict):
+                    return
+                numero = texto_seguro(seleccion[0].get("numero_serie"))
+                for item in estado_ui["items"]:
+                    if texto_seguro(item.get("numero_serie")) == numero:
+                        abrir_detalle(item)
+                        return
+
+            def era_pendiente(factura_id: int) -> bool:
+                for item in estado_ui["items"]:
+                    try:
+                        if int(item.get("factura_id") or 0) == factura_id:
+                            return not esta_corregido(item)
+                    except (TypeError, ValueError):
+                        continue
+                return False
+
+            async def sincronizar_pendientes(descontar: bool) -> None:
+                total = await asyncio.to_thread(contar_pendientes, api)
+                if total is None:
+                    actual = leer_pendientes()
+                    total = (
+                        max(0, actual - 1)
+                        if actual is not None and descontar
+                        else actual
+                    )
+                if total is not None:
+                    guardar_pendientes(total)
+
             async def aplicar_revision(
                 factura_id: int, accion: str, texto_nota: str, botones: list[Any]
             ) -> None:
                 if factura_id in estado_ui["ocupados"]:
                     return
+                pendiente_antes = era_pendiente(factura_id)
                 estado_ui["ocupados"].add(factura_id)
                 for boton in botones:
                     boton.disable()
@@ -386,24 +544,32 @@ async def pagina_anomalias() -> None:
                 estado_ui["items"] = items
                 pintar_tabla()
                 pintar_cifras()
+                item_actual = next(
+                    (
+                        item
+                        for item in items
+                        if str(item.get("factura_id")) == str(factura_id)
+                    ),
+                    None,
+                )
+                if item_actual is None:
+                    item_actual = {
+                        "revision": {
+                            "estado": accion,
+                            "nombre_usuario": "tú",
+                            "fecha": datetime.now(timezone.utc).isoformat(),
+                        }
+                    }
                 etiqueta = estado_ui["etiquetas"].get(factura_id)
                 if etiqueta is not None:
-                    etiqueta.text = resumen_revision(
-                        next(
-                            (
-                                item
-                                for item in items
-                                if int(item.get("factura_id") or 0) == factura_id
-                            ),
-                            {
-                                "revision": {
-                                    "estado": accion,
-                                    "nombre_usuario": "tú",
-                                    "fecha": datetime.now(timezone.utc).isoformat(),
-                                }
-                            },
-                        )
-                    )
+                    etiqueta.text = resumen_revision(item_actual)
+                corregida = estado_ui["corregidos"].get(factura_id)
+                if corregida is not None:
+                    corregida.set_visibility(True)
+                detalle_actual["item"] = item_actual
+                if dialogo_detalle.value:
+                    pintar_detalle(item_actual)
+                await sincronizar_pendientes(pendiente_antes)
                 with cliente_ui:
                     ui.notify(
                         f"Revisión guardada: {ETIQUETAS_ACCION.get(accion, accion)}."
@@ -455,6 +621,7 @@ async def pagina_anomalias() -> None:
                     item for item in (datos.get("items") or []) if isinstance(item, dict)
                 ] if isinstance(datos, dict) else []
                 estado_ui["etiquetas"] = {}
+                estado_ui["corregidos"] = {}
                 pintar_cifras()
                 pintar_tabla()
                 with panel_zone, tarjeta("Revisar sugerencias", columna=12):
@@ -477,8 +644,20 @@ async def pagina_anomalias() -> None:
                                 "db-card__subtitulo"
                             )
                             estado_ui["etiquetas"][factura_id] = etiqueta
+                            corregida = ui.label(MENSAJE_CORREGIDO).classes(
+                                "db-asistente-respuesta"
+                            )
+                            if not esta_corregido(item):
+                                corregida.set_visibility(False)
+                            estado_ui["corregidos"][factura_id] = corregida
                             with ui.row().classes("w-full flex-wrap gap-2"):
                                 grupo: dict[str, Any] = {"botones": []}
+
+                                boton_orquidea(
+                                    "Ver anomalía",
+                                    lambda fila=item: abrir_detalle(fila),
+                                    variante="secundario",
+                                )
 
                                 def abrir(
                                     fid: int = factura_id,
@@ -556,11 +735,18 @@ async def pagina_anomalias() -> None:
 
 
 __all__ = [
+    "CLAVE_PENDIENTES",
     "COLUMNAS",
+    "MENSAJE_CORREGIDO",
     "consultar_anomalias",
     "consultar_estado",
+    "contar_pendientes",
+    "esta_corregido",
     "exportar",
     "fila_visible",
+    "guardar_pendientes",
+    "leer_pendientes",
+    "lineas_detalle",
     "pagina_anomalias",
     "resumen_revision",
     "revisar",

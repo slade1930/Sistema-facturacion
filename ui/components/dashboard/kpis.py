@@ -12,6 +12,22 @@ from components.dashboard.formatos import moneda, numero, variacion as calcular_
 from components.dashboard.graficos import sparkline
 
 
+def texto_kpi(valor: Any, formato: str = "numero") -> str:
+    """Mismo formato que usa `kpi` para el valor, sin repintar la tarjeta."""
+    if isinstance(valor, (int, float, Decimal)):
+        return (
+            moneda(valor)
+            if formato == "moneda"
+            else numero(valor, 0 if float(valor).is_integer() else 2)
+        )
+    return str(valor)
+
+
+def actualizar_valor_kpi(etiqueta: Any, valor: Any, *, formato: str = "numero") -> None:
+    """Cambia solo la cifra de un KPI ya pintado (por ejemplo, 5 a 4)."""
+    etiqueta.set_text(texto_kpi(valor, formato))
+
+
 def kpi(
     etiqueta: str,
     valor: Any,
@@ -23,11 +39,13 @@ def kpi(
     pie: str = "",
     mostrar_variacion: bool = True,
     formato: str = "numero",
-) -> None:
+) -> Any:
     """KPI accesible: número, delta con flecha y texto, y minigráfica.
 
     `formato="moneda"` presenta el valor como `$ 1.234,50` sin perder el
     número original, que sigue usándose para la variación y la sparkline.
+    Devuelve la etiqueta del valor para poder actualizar solo la cifra con
+    `actualizar_valor_kpi`; quienes ignoran el retorno siguen funcionando igual.
     """
     with tarjeta(columna=columna, interactiva=True):
         with ui.element("div").classes("db-kpi__etiqueta"):
@@ -37,15 +55,7 @@ def kpi(
                     sanitize=False,
                 )
             ui.label(etiqueta)
-        if isinstance(valor, (int, float, Decimal)):
-            texto_valor = (
-                moneda(valor)
-                if formato == "moneda"
-                else numero(valor, 0 if float(valor).is_integer() else 2)
-            )
-        else:
-            texto_valor = str(valor)
-        ui.label(texto_valor).classes("db-kpi__valor")
+        etiqueta_valor = ui.label(texto_kpi(valor, formato)).classes("db-kpi__valor")
         with ui.element("div").classes("db-kpi__pie"):
             if pie:
                 ui.label(pie)
@@ -60,6 +70,7 @@ def kpi(
         if serie:
             with ui.element("div").classes("db-sparkline w-full"):
                 sparkline(serie)
+    return etiqueta_valor
 
 
-__all__ = ["kpi"]
+__all__ = ["actualizar_valor_kpi", "kpi", "texto_kpi"]
