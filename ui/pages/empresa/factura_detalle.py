@@ -72,11 +72,12 @@ async def pagina_factura_detalle_empresa(
             except ErrorApi as error:
                 mostrar_error(mensajes, error)
                 return
-            ui.download(
-                contenido,
-                f"factura-{factura.get('numero_serie') or factura['id']}.pdf",
-                media_type="application/pdf",
-            )
+            with mensajes:
+                ui.download(
+                    contenido,
+                    f"factura-{factura.get('numero_serie') or factura['id']}.pdf",
+                    media_type="application/pdf",
+                )
 
         async def cargar() -> None:
             mensajes.clear()
