@@ -48,7 +48,7 @@ Comando de UI:
 
 ```bash
 PYTHONPATH="/home/sladezz/factura-fastapi:/home/sladezz/factura-fastapi/backend:/home/sladezz/factura-fastapi/ui" \
-TEST_DATABASE_URL="postgresql+psycopg://factura:factura@localhost:55432/factura_test" \
+TEST_DATABASE_URL="<cadena-local-de-prueba>" \
 /home/sladezz/.cache/sistema-facturacion-venv/bin/python -m pytest ui/tests -q -p no:cacheprovider
 ```
 
@@ -58,7 +58,7 @@ Resultado: **200 passed, 1 warning**. Salida completa en
 Comando de backend, ejecutado desde `backend/`:
 
 ```bash
-TEST_DATABASE_URL="postgresql+psycopg://factura:factura@localhost:55432/factura_test" \
+TEST_DATABASE_URL="<cadena-local-de-prueba>" \
 /home/sladezz/.cache/sistema-facturacion-venv/bin/python -m pytest -q -p no:cacheprovider
 ```
 
