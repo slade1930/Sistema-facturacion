@@ -8,6 +8,7 @@ from components.asistente_guiado import (
     consultar_estado,
     consultar_guiada,
     consultar_opciones,
+    leer_recientes,
     montar_asistente_guiado,
     preguntas_para,
 )
@@ -44,13 +45,15 @@ async def pagina_asistente() -> None:
                 icono="quiz",
                 pie="Catálogo cerrado",
                 mostrar_variacion=False,
+                columna=6,
             )
             kpi(
                 "Historial",
-                "Hasta 5",
+                len(leer_recientes("empresa")),
                 icono="history",
-                pie="Consultas recientes",
+                pie="De 5 como máximo",
                 mostrar_variacion=False,
+                columna=6,
             )
         with ui.element("div").classes("db-ml w-full"):
             await montar_asistente_guiado(

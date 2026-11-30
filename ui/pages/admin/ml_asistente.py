@@ -9,6 +9,7 @@ from components.asistente_guiado import (
     consultar_estado,
     consultar_guiada,
     consultar_opciones,
+    leer_recientes,
     montar_asistente_guiado,
     preguntas_para,
 )
@@ -18,7 +19,7 @@ from components.dashboard import dashboard, kpi
 def consultar_asistente(
     api: Any, intencion: str, parametros: dict[str, Any]
 ) -> Any:
-    """El administrador puede consultar cualquiera de las seis intenciones."""
+    """El administrador puede consultar todo el catálogo de preguntas."""
     return consultar_guiada(api, intencion, parametros)
 
 
@@ -43,13 +44,15 @@ async def pagina_asistente_admin() -> None:
                 icono="quiz",
                 pie="Catálogo cerrado",
                 mostrar_variacion=False,
+                columna=6,
             )
             kpi(
                 "Historial",
-                "Hasta 5",
+                len(leer_recientes("admin")),
                 icono="history",
-                pie="Consultas recientes",
+                pie="De 5 como máximo",
                 mostrar_variacion=False,
+                columna=6,
             )
         with ui.element("div").classes("db-ml w-full"):
             await montar_asistente_guiado(
