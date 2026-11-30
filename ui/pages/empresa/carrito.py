@@ -77,41 +77,42 @@ async def pagina_carrito_empresa() -> None:
         def pintar() -> None:
             lista.clear()
             controles.clear()
-            if not carrito:
-                estado_vacio_dashboard(
-                    "Tu carrito está vacío.",
-                    "Añade productos de tu sector para empezar.",
-                    icono="shopping_cart",
-                    accion=lambda: boton_enlace("Ver catálogo", "/portal/catalogo"),
-                )
-                return
-            with ui.element("div").classes("db-carrito-lineas w-full"):
-                for indice, item in enumerate(carrito):
-                    with ui.element("div").classes("db-carrito-linea w-full"):
-                        with ui.row().classes("db-carrito-linea__cabecera w-full"):
-                            ui.label(str(item.get("nombre") or "Producto")).classes(
-                                "db-card__titulo"
-                            )
-                            ui.button(
-                                icon="delete_outline",
-                                on_click=lambda indice=indice: pedir_quitar(indice),
-                            ).props("flat dense round").props(
-                                'aria-label="Quitar producto del carrito"'
-                            )
-                        with ui.element("div").classes("db-carrito-linea__controles w-full"):
-                            envase = selector_orquidea(
-                                "Presentación",
-                                opciones_empaque(item),
-                                value=item["tipo_empaque"],
-                                buscar=False,
-                            ).classes("db-campo")
-                            cantidad = numero_orquidea(
-                                "Cantidad",
-                                value=float(item["cantidad"]),
-                                min=0.01,
-                                precision=2,
-                            ).classes("db-campo")
-                            controles[indice] = {"envase": envase, "cantidad": cantidad}
+            with lista:
+                if not carrito:
+                    estado_vacio_dashboard(
+                        "Tu carrito está vacío.",
+                        "Añade productos de tu sector para empezar.",
+                        icono="shopping_cart",
+                        accion=lambda: boton_enlace("Ver catálogo", "/portal/catalogo"),
+                    )
+                    return
+                with ui.element("div").classes("db-carrito-lineas w-full"):
+                    for indice, item in enumerate(carrito):
+                        with ui.element("div").classes("db-carrito-linea w-full"):
+                            with ui.row().classes("db-carrito-linea__cabecera w-full"):
+                                ui.label(str(item.get("nombre") or "Producto")).classes(
+                                    "db-card__titulo"
+                                )
+                                ui.button(
+                                    icon="delete_outline",
+                                    on_click=lambda indice=indice: pedir_quitar(indice),
+                                ).props("flat dense round").props(
+                                    'aria-label="Quitar producto del carrito"'
+                                )
+                            with ui.element("div").classes("db-carrito-linea__controles w-full"):
+                                envase = selector_orquidea(
+                                    "Presentación",
+                                    opciones_empaque(item),
+                                    value=item["tipo_empaque"],
+                                    buscar=False,
+                                ).classes("db-campo")
+                                cantidad = numero_orquidea(
+                                    "Cantidad",
+                                    value=float(item["cantidad"]),
+                                    min=0.01,
+                                    precision=2,
+                                ).classes("db-campo")
+                                controles[indice] = {"envase": envase, "cantidad": cantidad}
 
         async def calcular_totales() -> bool:
             mensajes.clear()
