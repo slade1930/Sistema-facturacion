@@ -5,7 +5,7 @@ from decimal import Decimal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
-from app.models.catalogo import SECTORES_PRINCIPALES, SectorEmpresa
+from app.models.catalogo import SECTORES_PRINCIPALES, EstadoPedido, SectorEmpresa
 from app.models.inventario import TipoMovimiento
 from app.schemas.catalogo import CategoriaRead, ProductoCreate, ProductoRead, ProductoUpdate
 from app.schemas.facturacion import FacturaResumen
@@ -186,6 +186,13 @@ class EstadoProducto(BaseModel):
 # ---------- Pedidos y auditoría ----------
 class PedidoAdminRead(PedidoB2BRead):
     nombre_empresa: str | None = None
+
+
+class PedidoAdminActualizar(BaseModel):
+    """Cambios permitidos al administrador; nunca toca la factura generada."""
+
+    estado: EstadoPedido | None = None
+    notas: str | None = Field(default=None, max_length=500)
 
 
 class AuditoriaRead(BaseModel):

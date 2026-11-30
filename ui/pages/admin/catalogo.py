@@ -10,15 +10,16 @@ from nicegui import ui
 
 from components.admin import (
     SECTORES_ADMIN,
+    AccionesFila,
     cliente_admin,
     conectar_sesion,
     exigir_admin,
-    montar_admin,
     numero,
     tabla_admin,
     texto,
 )
 from components.admin.constantes import OPCIONES_STOCK
+from components.dashboard import dashboard_admin
 from components.admin.formato import dinero, fecha_hora
 from components.acetato import ficha_producto, panel_vidrio
 from components.forms import (
@@ -135,6 +136,14 @@ def guardar_producto(
     return api.put(f"/api/v1/admin/catalogo/productos/{producto_id}", json=datos)
 
 
+def cambiar_estado_producto(api: Any, producto_id: int, activo: bool) -> dict[str, Any]:
+    """Da de alta o de baja un producto sin borrar su historial."""
+    return api.put(
+        f"/api/v1/admin/catalogo/productos/{producto_id}/estado",
+        json={"activo": activo},
+    )
+
+
 def guardar_imagen_producto(
     api: Any,
     producto_id: int,
@@ -155,6 +164,11 @@ def guardar_categoria(
     if categoria_id is None:
         return api.post("/api/v1/admin/catalogo/categorias", json=datos)
     return api.put(f"/api/v1/admin/catalogo/categorias/{categoria_id}", json=datos)
+
+
+def eliminar_categoria(api: Any, categoria_id: int) -> None:
+    """Borra una categoría vacía; el backend conserva las que tienen productos."""
+    api.delete(f"/api/v1/admin/catalogo/categorias/{categoria_id}")
 
 
 def filtrar_stock(productos: list[dict[str, Any]], opcion: str) -> list[dict[str, Any]]:
@@ -232,7 +246,7 @@ async def pagina_catalogo_admin() -> None:
     await conectar_sesion()
     if not exigir_admin():
         return
-    montar_admin("Productos del catálogo", ruta_activa="/admin/catalogo")
+    dashboard_admin("Productos del catálogo", ruta_activa="/admin/catalogo")
 
     api = cliente_admin()
     mensajes = ui.column().classes("w-full")
@@ -245,66 +259,131 @@ async def pagina_catalogo_admin() -> None:
         "evento": asyncio.Event(),
     }
 
-    with ui.row().classes("w-full items-end gap-3"):
-        busqueda = campo_orquidea("Buscar producto")
+    with ui.row().classes("db-forma__filtros w-full"):
+        busqueda = campo_orquidea("Buscar producto", classes="db-campo")
         sector = selector_orquidea(
-            "Sector", {"": "Todos", **SECTORES_ADMIN}, value="", buscar=False
+            "Sector",
+            {"": "Todos", **SECTORES_ADMIN},
+            value="",
+            buscar=False,
+            classes="db-campo",
         )
-        stock = selector_orquidea("Stock", OPCIONES_STOCK, value="", buscar=False)
-        categoria_filtro = selector_orquidea("Categoría", {}, buscar=True)
+        stock = selector_orquidea(
+            "Stock", OPCIONES_STOCK, value="", buscar=False, classes="db-campo"
+        )
+        categoria_filtro = selector_orquidea(
+            "Categoría", {}, buscar=True, classes="db-campo"
+        )
         boton_orquidea("Buscar", lambda: cargar())
 
-    with ui.element("section").classes("orq-admin-bloque w-full"):
-        ui.label("Alta y edición de productos").classes("orq-tabla-titulo")
-        ui.label("La categoría define el sector donde se ve el producto.").classes(
-            "orq-bloque-ayuda"
-        )
-        with ui.row().classes("w-full items-end gap-3"):
-            nombre = campo_orquidea("Nombre")
-            sku = campo_orquidea("SKU")
-            categoria_form = selector_orquidea("Categoría del producto", {}, buscar=True)
-        with ui.row().classes("w-full items-end gap-3"):
-            precio_caja = numero_orquidea("Precio por caja", moneda=True)
-            precio_unidad = numero_orquidea("Precio por unidad", moneda=True)
-            precio_media = numero_orquidea("Precio media caja", moneda=True)
-            existencias = numero_orquidea("Existencias")
-        with ui.row().classes("w-full items-end gap-3"):
-            codigo = campo_orquidea("Código de barras")
-            descripcion = campo_orquidea("Descripción corta")
-            unidades = numero_orquidea("Unidades por caja", value=1)
-        with ui.row().classes("w-full items-end gap-3"):
-            marca = campo_orquidea("Marca")
-            presentacion = campo_orquidea("Presentación")
-            descuento = numero_orquidea(
-                "Descuento %", value=0, min=0, max=90, precision=2
+    with ui.element("section").classes("db-forma w-full"):
+        ui.label("Alta y edición de productos").classes("acetato-titulo-seccion")
+        with ui.element("section").classes("db-forma__seccion w-full"):
+            ui.label("Datos del producto").classes("db-forma__titulo")
+            ui.label("Nombre, código y presentación de la ficha.").classes(
+                "db-forma__ayuda"
             )
-        with ui.row().classes("w-full items-end gap-3"):
-            ui.upload(
-                label="Imagen del producto",
-                auto_upload=True,
-                max_file_size=5 * 1024 * 1024,
-                max_files=1,
-                on_upload=lambda event: recibir_imagen(event),
-                on_rejected=lambda event: rechazar_imagen(event),
-            ).classes("orq-campo w-full")
-            vista_imagen = ui.label("PNG, JPG o WEBP · hasta 5 MB").classes(
-                "orq-ayuda"
+            with ui.element("div").classes("db-forma__rejilla w-full"):
+                with ui.element("div").classes("db-campo db-col-4"):
+                    nombre = campo_orquidea("Nombre", classes="w-full")
+                with ui.element("div").classes("db-campo db-col-4"):
+                    sku = campo_orquidea("SKU", classes="w-full")
+                with ui.element("div").classes("db-campo db-col-4"):
+                    categoria_form = selector_orquidea(
+                        "Categoría del producto", {}, buscar=True, classes="w-full"
+                    )
+                with ui.element("div").classes("db-campo db-col-6"):
+                    codigo = campo_orquidea("Código de barras", classes="w-full")
+                with ui.element("div").classes("db-campo db-col-6"):
+                    descripcion = campo_orquidea("Descripción corta", classes="w-full")
+                with ui.element("div").classes("db-campo db-col-4"):
+                    marca = campo_orquidea("Marca", classes="w-full")
+                with ui.element("div").classes("db-campo db-col-4"):
+                    presentacion = campo_orquidea("Presentación", classes="w-full")
+                with ui.element("div").classes("db-campo db-col-4"):
+                    unidades = numero_orquidea(
+                        "Unidades por caja", value=1, classes="w-full"
+                    )
+        with ui.element("section").classes("db-forma__seccion w-full"):
+            ui.label("Precios e existencias").classes("db-forma__titulo")
+            ui.label("La categoría define el sector donde se ve el producto.").classes(
+                "db-forma__ayuda"
             )
-            previsualizacion = ui.image().classes(
-                "hidden w-24 h-24 object-cover rounded border"
-            )
-            imagen_guardada = ui.image().classes(
-                "hidden w-24 h-24 object-cover rounded border"
-            )
-            _etiquetar_subida()
-        auditoria = ui.label("").classes("orq-bloque-ayuda")
-        with ui.row().classes("orq-admin-acciones w-full"):
+            with ui.element("div").classes("db-forma__rejilla w-full"):
+                with ui.element("div").classes("db-campo db-col-3"):
+                    precio_caja = numero_orquidea(
+                        "Precio por caja", moneda=True, classes="w-full"
+                    )
+                with ui.element("div").classes("db-campo db-col-3"):
+                    precio_unidad = numero_orquidea(
+                        "Precio por unidad", moneda=True, classes="w-full"
+                    )
+                with ui.element("div").classes("db-campo db-col-3"):
+                    precio_media = numero_orquidea(
+                        "Precio media caja", moneda=True, classes="w-full"
+                    )
+                with ui.element("div").classes("db-campo db-col-3"):
+                    descuento = numero_orquidea(
+                        "Descuento %",
+                        value=0,
+                        min=0,
+                        max=90,
+                        precision=2,
+                        classes="w-full",
+                    )
+                with ui.element("div").classes("db-campo db-col-6"):
+                    existencias = numero_orquidea("Existencias", classes="w-full")
+                with ui.element("div").classes("db-campo db-col-6"):
+                    ui.label("Imagen del producto").classes("db-campo__etiqueta")
+                    ui.upload(
+                        auto_upload=True,
+                        max_file_size=5 * 1024 * 1024,
+                        max_files=1,
+                        on_upload=lambda event: recibir_imagen(event),
+                        on_rejected=lambda event: rechazar_imagen(event),
+                    ).classes("orq-campo w-full")
+                    vista_imagen = ui.label("PNG, JPG o WEBP · hasta 5 MB").classes(
+                        "db-campo__ayuda"
+                    )
+                    previsualizacion = ui.image().classes(
+                        "hidden w-24 h-24 object-cover rounded border"
+                    )
+                    imagen_guardada = ui.image().classes(
+                        "hidden w-24 h-24 object-cover rounded border"
+                    )
+                    _etiquetar_subida()
+        auditoria = ui.label("").classes("db-forma__nota")
+        with ui.row().classes("db-forma__acciones w-full"):
             boton_orquidea("Guardar producto", lambda: guardar())
             boton_orquidea("Cambiar imagen", lambda: cambiar_imagen(), variante="secundario")
             boton_orquidea(
                 "Nuevo producto", lambda: limpiar_formulario(), variante="secundario"
             )
 
+    def ver_producto(fila: dict[str, Any]) -> None:
+        vista_zone.clear()
+        if not fila:
+            return
+        with vista_zone, panel_vidrio(titulo="Vista previa de la ficha"):
+            ficha_producto(dict(fila), gestion=True)
+
+    def desactivar_producto(producto_id: Any, _fila: dict[str, Any]) -> None:
+        cambiar_estado_producto(api, int(producto_id), False)
+        cargar()
+
+    acciones_productos = AccionesFila(
+        nombre="producto",
+        ver=lambda _id, fila: ver_producto(fila),
+        actualizar=lambda producto_id, _fila: editar(producto_id),
+        eliminar=desactivar_producto,
+        etiqueta_eliminar="Desactivar",
+        mensaje_confirmar=(
+            "El producto conserva su historial, pero deja de estar disponible. "
+            "¿Confirmas la baja?"
+        ),
+        mensaje_eliminado="Producto desactivado.",
+    )
+    acciones_productos.crear_barra()
     tabla_zone = ui.column().classes("w-full")
     with tabla_zone:
         estado_cargando(3)
@@ -351,14 +430,8 @@ async def pagina_catalogo_admin() -> None:
                 list(COLUMNAS_PRODUCTOS),
                 _filas_productos(items),
                 mensaje_vacio="No hay productos con estos filtros.",
+                acciones=acciones_productos,
             )
-            with ui.row().classes("orq-admin-acciones w-full"):
-                elegido = selector_orquidea(
-                    "Producto",
-                    {int(item["id"]): str(item.get("nombre") or "") for item in items},
-                    buscar=True,
-                )
-                boton_orquidea("Editar", lambda: editar(elegido.value))
         vista_zone.clear()
         if items:
             with vista_zone, panel_vidrio(titulo="Vista previa de la ficha"):
@@ -601,26 +674,64 @@ async def pagina_categorias_admin() -> None:
     await conectar_sesion()
     if not exigir_admin():
         return
-    montar_admin("Categorías del catálogo", ruta_activa="/admin/catalogo/categorias")
+    dashboard_admin(
+        "Categorías del catálogo", ruta_activa="/admin/catalogo/categorias"
+    )
 
     mensajes = ui.column().classes("w-full")
     editando: dict[str, Any] = {"id": None}
-    with ui.row().classes("w-full items-end gap-3"):
-        busqueda = campo_orquidea("Buscar categoría")
+    with ui.row().classes("db-forma__filtros w-full"):
+        busqueda = campo_orquidea("Buscar categoría", classes="db-campo")
         sector = selector_orquidea(
-            "Sector", {"": "Todos", **SECTORES_ADMIN}, value="", buscar=False
+            "Sector",
+            {"": "Todos", **SECTORES_ADMIN},
+            value="",
+            buscar=False,
+            classes="db-campo",
         )
         boton_orquidea("Buscar", lambda: cargar())
-    with ui.element("section").classes("orq-admin-bloque w-full"):
-        ui.label("Alta y edición de categorías").classes("orq-tabla-titulo")
-        with ui.row().classes("w-full items-end gap-3"):
-            nombre = campo_orquidea("Nombre")
-            sector_form = selector_orquidea("Sector", SECTORES_ADMIN, buscar=False)
-        with ui.row().classes("orq-admin-acciones w-full"):
-            boton_orquidea("Guardar categoría", lambda: guardar())
-            boton_orquidea(
-                "Nueva categoría", lambda: limpiar(), variante="secundario"
+    with ui.element("section").classes("db-forma w-full"):
+        ui.label("Alta y edición de categorías").classes("acetato-titulo-seccion")
+        with ui.element("section").classes("db-forma__seccion w-full"):
+            ui.label("Datos de la categoría").classes("db-forma__titulo")
+            ui.label("El sector define dónde se agrupa la categoría.").classes(
+                "db-forma__ayuda"
             )
+            with ui.element("div").classes("db-forma__rejilla w-full"):
+                with ui.element("div").classes("db-campo db-col-6"):
+                    nombre = campo_orquidea("Nombre", classes="w-full")
+                with ui.element("div").classes("db-campo db-col-6"):
+                    sector_form = selector_orquidea(
+                        "Sector", SECTORES_ADMIN, buscar=False, classes="w-full"
+                    )
+            with ui.row().classes("db-forma__acciones w-full"):
+                boton_orquidea("Guardar categoría", lambda: guardar())
+                boton_orquidea(
+                    "Nueva categoría", lambda: limpiar(), variante="secundario"
+                )
+
+    def ver_categoria(_id: Any, fila: dict[str, Any]) -> None:
+        nombre.value = str(fila.get("nombre") or "")
+        sector_form.value = fila.get("sector")
+        ui.notify("Categoría cargada en el formulario.")
+
+    def borrar_categoria(categoria_id: Any, _fila: dict[str, Any]) -> None:
+        eliminar_categoria(cliente_admin(), int(categoria_id))
+        limpiar()
+        cargar()
+
+    acciones_categorias = AccionesFila(
+        nombre="categoría",
+        genero="femenino",
+        ver=ver_categoria,
+        actualizar=lambda categoria_id, _fila: editar(categoria_id),
+        eliminar=borrar_categoria,
+        mensaje_confirmar=(
+            "Solo se elimina si no tiene productos asociados. ¿Confirmas?"
+        ),
+        mensaje_eliminado="Categoría eliminada.",
+    )
+    acciones_categorias.crear_barra()
     tabla_zone = ui.column().classes("w-full")
     with tabla_zone:
         estado_cargando(3)
@@ -654,14 +765,8 @@ async def pagina_categorias_admin() -> None:
                 list(COLUMNAS_CATEGORIAS),
                 filas,
                 mensaje_vacio="No hay categorías con estos filtros.",
+                acciones=acciones_categorias,
             )
-            with ui.row().classes("orq-admin-acciones w-full"):
-                elegida = selector_orquidea(
-                    "Categoría",
-                    {int(item["id"]): str(item.get("nombre") or "") for item in items},
-                    buscar=True,
-                )
-                boton_orquidea("Editar", lambda: editar(elegida.value))
 
     def limpiar() -> None:
         editando["id"] = None

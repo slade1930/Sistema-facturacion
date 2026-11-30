@@ -3,7 +3,17 @@
 from datetime import date
 from decimal import Decimal
 
-from fastapi import APIRouter, Depends, File, HTTPException, Query, Request, UploadFile, status
+from fastapi import (
+    APIRouter,
+    Depends,
+    File,
+    HTTPException,
+    Query,
+    Request,
+    Response,
+    UploadFile,
+    status,
+)
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
@@ -219,6 +229,40 @@ def actualizar_categoria(
         db.rollback()
         raise
     return _categoria_read(db, categoria)
+
+
+@router.delete("/categorias/{categoria_id}", status_code=status.HTTP_204_NO_CONTENT)
+def eliminar_categoria(
+    categoria_id: int,
+    request: Request,
+    db: Session = Depends(get_db),
+    actor: Actor = Depends(get_actor),
+):
+    """Solo elimina categorías vacías; el historial de productos se conserva."""
+    repositorio = CategoriaRepository(db)
+    categoria = repositorio.get(categoria_id)
+    if categoria is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Categoría no encontrada.",
+        )
+    try:
+        registrar_auditoria(
+            db,
+            "categoria_eliminada",
+            cuenta_id=actor.cuenta_id,
+            detalle=f"Categoría {categoria.nombre} (id {categoria.id})",
+            ip=request.client.host if request.client else None,
+        )
+        repositorio.eliminar(categoria, commit=False)
+        db.commit()
+    except IntegridadError as exc:
+        db.rollback()
+        raise _conflicto(exc) from exc
+    except Exception:
+        db.rollback()
+        raise
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
 @router.post(

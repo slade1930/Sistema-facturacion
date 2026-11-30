@@ -11,11 +11,11 @@ from components.admin import (
     conectar_sesion,
     exigir_admin,
     fecha,
-    montar_admin,
     numero,
     tabla_admin,
     texto,
 )
+from components.dashboard import dashboard_admin
 from components.forms import (
     boton_orquidea,
     campo_orquidea,
@@ -90,7 +90,7 @@ async def pagina_inventario_admin() -> None:
     await conectar_sesion()
     if not exigir_admin():
         return
-    montar_admin("Inventario", ruta_activa="/admin/inventario")
+    dashboard_admin("Inventario", ruta_activa="/admin/inventario")
 
     mensajes = ui.column().classes("w-full")
     inventario: dict[str, Any] = {}

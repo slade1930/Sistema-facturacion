@@ -100,7 +100,7 @@ async def test_admin_panel_muestra_metricas_y_llama_al_ml(monkeypatch):
         await user.open("/")
         await user.should_see("Panel de control")
         await user.should_see("Empresas activas")
-        await user.should_see("1234.50")
+        await user.should_see("$ 1.234,50")
         await user.should_see("Ingresos por mes")
         await user.should_see("Anomalías sugeridas por el modelo")
         await user.should_see("FAC-2026-0007")

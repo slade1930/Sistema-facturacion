@@ -552,8 +552,9 @@ async def test_compra_confirma_y_lleva_a_la_factura(monkeypatch, sesion_portal):
     assert vistos["clave"]
     assert len(llamadas_cliente) == 1
     assert carrito == []
-    assert destinos and destinos[0].startswith("/portal/compra-exitosa?")
+    assert destinos and destinos[0].startswith("/portal/factura-detalle?")
     assert "factura_id=8" in destinos[0]
+    assert "confirmada=1" in destinos[0]
 
 
 @pytest.mark.anyio

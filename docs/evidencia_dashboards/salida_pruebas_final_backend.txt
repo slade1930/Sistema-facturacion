@@ -1,0 +1,43 @@
+........................................................................ [  9%]
+........................................................................ [ 19%]
+........................................................................ [ 29%]
+........................................................................ [ 39%]
+........................................................................ [ 49%]
+........................................................................ [ 58%]
+........................................................................ [ 68%]
+........................................................................ [ 78%]
+........................................................................ [ 88%]
+........................................................................ [ 98%]
+.............                                                            [100%]
+=============================== warnings summary ===============================
+../../.cache/sistema-facturacion-venv/lib/python3.12/site-packages/fastapi/testclient.py:1
+  /home/sladezz/.cache/sistema-facturacion-venv/lib/python3.12/site-packages/fastapi/testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+    from starlette.testclient import TestClient as TestClient  # noqa
+
+tests/api/test_admin_imagenes_cloudinary.py::test_archivo_no_imagen_da_422_y_no_sube
+  /home/sladezz/factura-fastapi/backend/app/api/v1/endpoints/admin/catalogo.py:284: StarletteDeprecationWarning: 'HTTP_422_UNPROCESSABLE_ENTITY' is deprecated. Use 'HTTP_422_UNPROCESSABLE_CONTENT' instead.
+    _subir_imagen(
+
+tests/ml/test_api_pronostico.py::test_con_modelo_devuelve_pronostico
+tests/ml/test_api_pronostico.py::test_con_modelo_sin_datos_devuelve_sin_evaluar
+tests/ml/test_evaluacion_pronostico.py::test_evaluar_serie_clasico_con_baselines
+tests/ml/test_evaluacion_pronostico.py::test_evaluar_serie_split_es_temporal_no_aleatorio
+tests/ml/test_evaluacion_pronostico.py::test_evaluar_serie_lstm_si_torch_disponible
+tests/ml/test_evaluacion_pronostico.py::test_evaluar_serie_lstm_opcional_apagado
+tests/ml/test_modelo_pronostico.py::test_entrenar_y_predecir_devuelve_horizonte
+tests/ml/test_modelo_pronostico.py::test_entrenamiento_split_temporal
+tests/ml/test_modelo_pronostico.py::test_entrenamiento_split_temporal
+  /home/sladezz/.cache/sistema-facturacion-venv/lib/python3.12/site-packages/statsmodels/tsa/statespace/sarimax.py:1022: EstimationWarning: Too few observations to estimate starting parameters for seasonal ARMA. All parameters except for variances will be set to zeros.
+    self._conditional_sum_squares(
+
+tests/ml/test_api_pronostico.py::test_con_modelo_sin_datos_devuelve_sin_evaluar
+tests/ml/test_evaluacion_pronostico.py::test_evaluar_serie_clasico_con_baselines
+tests/ml/test_evaluacion_pronostico.py::test_evaluar_serie_split_es_temporal_no_aleatorio
+tests/ml/test_evaluacion_pronostico.py::test_evaluar_serie_lstm_si_torch_disponible
+tests/ml/test_evaluacion_pronostico.py::test_evaluar_serie_lstm_opcional_apagado
+tests/ml/test_modelo_pronostico.py::test_entrenar_y_predecir_devuelve_horizonte
+  /home/sladezz/.cache/sistema-facturacion-venv/lib/python3.12/site-packages/statsmodels/tsa/statespace/mlemodel.py:737: ConvergenceWarning: Maximum Likelihood optimization failed to converge. Check mle_retvals
+    mlefit = super().fit(
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+733 passed, 17 warnings in 216.85s (0:03:36)

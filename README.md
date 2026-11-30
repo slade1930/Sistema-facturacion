@@ -123,6 +123,18 @@ Capturas reales de ambos roles y el resultado de las pruebas están en [evidenci
 - El reentrenamiento tiene progreso real por etapas y épocas, porcentaje, transcurrido/ETA, aviso a los 5 minutos, cancelación y conservación del modelo anterior si falla. El trabajo se consulta en `GET /api/v1/ml/entrenamiento/{job_id}` y se cancela en `POST /api/v1/ml/entrenamiento/{job_id}/cancelar`.
 - La siembra demo `scripts/seed_anomalias_demo.py` es idempotente, usa evaluación real (Isolation Forest + reglas), marca 16 anomalías y deja 2 controles normales; `--limpiar` borra solo esa demo.
 
+## Sistema de diseño de los dashboards
+
+`/portal/inicio`, `/admin/panel` y las pantallas de ML comparten un sistema visual propio, aislado del resto de la interfaz con clases `db-*`:
+
+- **Tokens y tema:** `ui/theme.py` centraliza colores, radios, sombras y espaciado; `ui/static/dashboard/theme.css` los aplica. Se usa Inter alojada en `ui/static/fonts/` y se respeta `configuracion_negocio.color_principal` cuando la API responde.
+- **Componentes:** KPIs con variación y sparkline, tarjetas de gráfica ECharts, tablas paginadas con exportación CSV/PDF, badges de estado, estados vacíos, skeletons y encabezado con breadcrumbs en `ui/components/dashboard/`.
+- **Layout:** sidebar colapsable, topbar con buscador, notificaciones, cambio de tema y perfil; grilla de 12 columnas que se adapta a móvil, tablet y escritorio.
+- **Datos:** solo cifras reales de los endpoints existentes. Si el modelo no está evaluado o no hay filas, se muestra una explicación en español; nunca se genera una serie falsa. Los números usan formato local (`$ 1.234,50`, `29/11/2026`).
+- **Pruebas:** `ui/tests/test_sistema_diseno_dashboards.py` cubre los menús por rol, los estados vacíos, `evaluado: false` y la coincidencia de cifras con la base aislada `factura_test`.
+
+La guía completa, con el inventario de componentes y las reglas para extenderlo, está en [Sistema de diseño de los dashboards](docs/sistema-diseno-dashboards.md). Las capturas antes/después y la salida de las pruebas están en [Evidencia de los dashboards](docs/evidencia_dashboards.md).
+
 ## Reentrenamiento y despliegue
 
 Los artefactos viven en `backend/ml_models/` y están fuera de Git. Si faltan, la interfaz sigue funcionando y muestra «modelo no entrenado». `backend/ml_models/metadatos_entrenamientos.json` guarda fuente, fecha y métricas del último entrenamiento; el rótulo `ⓘ` de cada pantalla lee ese archivo.
@@ -224,5 +236,6 @@ Cada equipo trabaja en su rama y trae lo nuevo con `git merge desarrollo`. Prohi
 - [Guía para ejecutar las pruebas](docs/despliegue/prueba.md)
 - [Evidencia de arranque en frío contra Neon](docs/evidencia_arranque_frio.md)
 - [Evidencia de las pantallas de ML](docs/evidencia_pantallas_ml.md)
+- [Sistema de diseño de los dashboards](docs/sistema-diseno-dashboards.md) y [evidencia de los dashboards](docs/evidencia_dashboards.md)
 - [Errores comunes](docs/despliegue/errores-comunes.md)
 - [Manual de usuario](docs/manual/manual-de-usuario.md)

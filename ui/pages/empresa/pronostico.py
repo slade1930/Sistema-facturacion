@@ -1,19 +1,29 @@
-"""Pronóstico de la empresa sobre sus propios datos."""
+"""Pronóstico de la empresa sobre sus propios datos.
+
+Misma consulta y mismos selectores que antes; la presentación pasa al sistema
+de dashboards con KPIs, tarjetas y estados vacíos accesibles.
+"""
 
 import asyncio
 from typing import Any
 
 from nicegui import ui
 
-from components.acetato import estado_cargando, segmentado
+from components.acetato import segmentado
+from components.dashboard import (
+    dashboard,
+    esqueleto_dashboard,
+    estado_vacio_dashboard,
+    sello_evaluado,
+    tarjeta,
+)
 from components.forms import mostrar_error
 from components.ml import (
     ALIAS_PRONOSTICO,
     pintar_pronostico,
     rotulo_modelo,
-    sin_evaluar,
+    series_de,
 )
-from components.portal import montar_portal
 from components.selectores_ml import (
     consultar_opciones,
     motivo_pronostico,
@@ -41,85 +51,107 @@ async def pagina_pronostico() -> None:
     if not auth.exigir_sesion():
         return
 
-    montar_portal("Pronóstico de tus ingresos", ruta_activa="/portal/pronostico")
     api = auth.cliente_portal()
-    ui.label("Una proyección de tus compras, calculada solo con tus datos.").classes(
-        "acetato-ayuda w-full"
-    )
-    ui.label(
-        "ⓘ Solo aparecen las categorías y los productos que tu empresa ha pedido."
-    ).classes("acetato-ayuda w-full")
+    with dashboard(
+        "Pronóstico de tus ingresos",
+        ruta_activa="/portal/pronostico",
+        subtitulo="Una proyección de tus compras, calculada solo con tus datos.",
+        migas=(("Inicio", "/portal/inicio"), ("Pronóstico", None)),
+        rol="empresa",
+    ):
+        with ui.element("div").classes("db-ml w-full"):
+            ui.label(
+                "ⓘ Solo aparecen las categorías y los productos que tu empresa ha pedido."
+            ).classes("db-card__subtitulo w-full")
 
-    horizonte = {"valor": "6"}
-    with ui.row().classes("orq-filtros w-full items-end flex-wrap"):
-        selector = selector_categoria_producto()
-        segmentado(
-            list(HORIZONTES),
-            horizonte["valor"],
-            lambda clave: (
-                horizonte.update(valor=clave),
-                asyncio.create_task(cargar()),
-            )[1],
-            etiqueta="Horizonte",
-        )
+            with tarjeta("Filtros", columna=12):
+                horizonte = {"valor": "6"}
+                with ui.row().classes("orq-filtros w-full items-end flex-wrap"):
+                    selector = selector_categoria_producto()
+                    segmentado(
+                        list(HORIZONTES),
+                        horizonte["valor"],
+                        lambda clave: (
+                            horizonte.update(valor=clave),
+                            asyncio.create_task(cargar()),
+                        )[1],
+                        etiqueta="Horizonte",
+                    )
 
-    rotulo_zone = ui.column().classes("w-full")
-    resultado_zone = ui.column().classes("w-full")
-    with resultado_zone:
-        estado_cargando(4)
-
-    async def cargar() -> None:
-        _ = api.client
-        rotulo_zone.clear()
-        resultado_zone.clear()
-        with resultado_zone:
-            estado_cargando(4)
-
-        try:
-            estado, pronostico = await asyncio.gather(
-                asyncio.to_thread(consultar_estado, api),
-                asyncio.to_thread(
-                    consultar_pronostico, api, int(horizonte["valor"])
-                ),
-            )
-        except Exception as error:
-            resultado_zone.clear()
+            rotulo_zone = ui.element("div").classes("w-full")
+            resultado_zone = ui.element("div").classes("w-full")
             with resultado_zone:
-                mostrar_error(resultado_zone, error)
-            return
+                esqueleto_dashboard(1)
 
-        modelo = pronostico.get("modelo") if isinstance(pronostico, dict) else None
-        with rotulo_zone:
-            rotulo_modelo(estado, modelo, ALIAS_PRONOSTICO, sugerencia=True)
+            async def cargar() -> None:
+                _ = api.client
+                rotulo_zone.clear()
+                resultado_zone.clear()
+                with resultado_zone:
+                    esqueleto_dashboard(1)
 
-        resultado_zone.clear()
-        with resultado_zone:
-            if not isinstance(pronostico, dict) or not pronostico.get("evaluado"):
-                sin_evaluar(
-                    motivo_pronostico(
-                        pronostico.get("resultado")
-                        if isinstance(pronostico, dict)
-                        else {},
-                        estado,
-                        modelo,
-                        ALIAS_PRONOSTICO,
-                    ),
-                    titulo="Pronóstico no disponible",
+                try:
+                    estado, pronostico = await asyncio.gather(
+                        asyncio.to_thread(consultar_estado, api),
+                        asyncio.to_thread(
+                            consultar_pronostico, api, int(horizonte["valor"])
+                        ),
+                    )
+                except Exception as error:
+                    resultado_zone.clear()
+                    with resultado_zone:
+                        mostrar_error(resultado_zone, error)
+                    return
+
+                modelo = pronostico.get("modelo") if isinstance(pronostico, dict) else None
+                evaluado = isinstance(pronostico, dict) and bool(
+                    pronostico.get("evaluado")
                 )
-                return
-            pintar_pronostico(
-                pronostico.get("resultado"), titulo="Ingresos proyectados"
-            )
+                resultado = (
+                    pronostico.get("resultado") if isinstance(pronostico, dict) else {}
+                )
+                with rotulo_zone, tarjeta("Fuente del modelo", columna=12):
+                    rotulo_modelo(estado, modelo, ALIAS_PRONOSTICO, sugerencia=True)
+                    sello_evaluado(evaluado, modelo)
 
-    async def inicializar() -> None:
-        try:
-            opciones = await asyncio.to_thread(consultar_opciones, api)
-        except Exception:
-            opciones = {}
-        selector["aplicar"](preparar_opciones(opciones))
-        await cargar()
+                with resultado_zone, tarjeta(
+                    "Ingresos proyectados",
+                    "Curva calculada únicamente con los datos de tu empresa.",
+                    columna=12,
+                ):
+                    if not evaluado:
+                        estado_vacio_dashboard(
+                            "Pronóstico no disponible",
+                            motivo_pronostico(
+                                resultado,
+                                estado,
+                                modelo,
+                                ALIAS_PRONOSTICO,
+                            ),
+                            icono="trending_up",
+                        )
+                        return
 
-    asyncio.create_task(inicializar())
+                    series = series_de(resultado)
+                    if not series:
+                        estado_vacio_dashboard(
+                            "Todavía no hay periodos proyectados.",
+                            "Prueba con otro horizonte o vuelve a mirar más tarde.",
+                            icono="show_chart",
+                        )
+                        return
+
+                    pintar_pronostico(resultado, titulo="Ingresos proyectados")
+
+            async def inicializar() -> None:
+                try:
+                    opciones = await asyncio.to_thread(consultar_opciones, api)
+                except Exception:
+                    opciones = {}
+                selector["aplicar"](preparar_opciones(opciones))
+                await cargar()
+
+            asyncio.create_task(inicializar())
 
 
 __all__ = [

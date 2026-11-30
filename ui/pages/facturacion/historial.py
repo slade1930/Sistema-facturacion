@@ -9,7 +9,7 @@ from components.forms import (
     selector_orquidea,
 )
 from components.admin.seguridad import conectar_sesion
-from components.layout import montar_layout
+from components.dashboard import dashboard
 from components.shared import estado_cargando, estado_vacio, tabla_orquidea
 from state.cliente_api import ClienteApi, ErrorApi
 from state.sesion import sesion
@@ -69,127 +69,126 @@ def filas(items: list[dict[str, Any]]) -> list[dict[str, Any]]:
 @ui.page("/facturacion/historial")
 async def pagina_historial() -> None:
     await conectar_sesion()
-    montar_layout("Facturas emitidas", ruta_activa="/facturacion/historial")
+    with dashboard("Facturas emitidas", ruta_activa="/facturacion/historial"):
+        guardado = sesion.filtros_historial
+        with ui.row().classes("orq-filtros w-full items-end") as filtros_fila:
+            cliente_input = campo_orquidea(
+                "Cliente", value=guardado.get("cliente", "")
+            ).classes("w-40")
+            estado_input = selector_orquidea(
+                "Estado",
+                {
+                    "": "Todos",
+                    "emitida": "Emitida",
+                    "anulada": "Anulada",
+                    "en_revision": "En revisión",
+                },
+                buscar=False,
+                value=guardado.get("estado") or "",
+            ).classes("w-32")
+            fecha_desde = ui.date_input(
+                "Desde", value=guardado.get("fecha_desde") or ""
+            ).props("stack-label").classes("orq-campo w-32")
+            fecha_hasta = ui.date_input(
+                "Hasta", value=guardado.get("fecha_hasta") or ""
+            ).props("stack-label").classes("orq-campo w-32")
+            por_pagina = selector_orquidea(
+                "Por página",
+                [10, 20, 50],
+                buscar=False,
+                value=guardado.get("limite", 20),
+            ).classes("w-28")
 
-    guardado = sesion.filtros_historial
-    with ui.row().classes("orq-filtros w-full items-end") as filtros_fila:
-        cliente_input = campo_orquidea(
-            "Cliente", value=guardado.get("cliente", "")
-        ).classes("w-40")
-        estado_input = selector_orquidea(
-            "Estado",
-            {
-                "": "Todos",
-                "emitida": "Emitida",
-                "anulada": "Anulada",
-                "en_revision": "En revisión",
-            },
-            buscar=False,
-            value=guardado.get("estado") or "",
-        ).classes("w-32")
-        fecha_desde = ui.date_input(
-            "Desde", value=guardado.get("fecha_desde") or ""
-        ).props("stack-label").classes("orq-campo w-32")
-        fecha_hasta = ui.date_input(
-            "Hasta", value=guardado.get("fecha_hasta") or ""
-        ).props("stack-label").classes("orq-campo w-32")
-        por_pagina = selector_orquidea(
-            "Por página",
-            [10, 20, 50],
-            buscar=False,
-            value=guardado.get("limite", 20),
-        ).classes("w-28")
+        mensajes = ui.column()
+        cargando = ui.column().classes("w-full")
+        resultado = ui.column().classes("w-full")
 
-    mensajes = ui.column()
-    cargando = ui.column().classes("w-full")
-    resultado = ui.column().classes("w-full")
+        desplazamiento = guardado.get("desplazamiento", 0)
 
-    desplazamiento = guardado.get("desplazamiento", 0)
+        def leer_filtros() -> dict[str, Any]:
+            return {
+                "cliente": (cliente_input.value or "").strip(),
+                "estado": estado_input.value or "",
+                "fecha_desde": fecha_desde.value or "",
+                "fecha_hasta": fecha_hasta.value or "",
+                "limite": int(por_pagina.value or 20),
+                "desplazamiento": desplazamiento,
+            }
 
-    def leer_filtros() -> dict[str, Any]:
-        return {
-            "cliente": (cliente_input.value or "").strip(),
-            "estado": estado_input.value or "",
-            "fecha_desde": fecha_desde.value or "",
-            "fecha_hasta": fecha_hasta.value or "",
-            "limite": int(por_pagina.value or 20),
-            "desplazamiento": desplazamiento,
-        }
+        def pintar(items: list[dict[str, Any]]) -> None:
+            resultado.clear()
+            with resultado:
+                if not items:
+                    estado_vacio(
+                        "Aún no hay facturas con estos filtros.",
+                        "Prueba con otros criterios o emite la primera.",
+                    )
+                    return
+                tablero = tabla_orquidea(list(COLUMNAS), items, row_key="id")
+                tablero.add_slot("body-cell-estado", SELLO_FILA)
 
-    def pintar(items: list[dict[str, Any]]) -> None:
-        resultado.clear()
-        with resultado:
-            if not items:
-                estado_vacio(
-                    "Aún no hay facturas con estos filtros.",
-                    "Prueba con otros criterios o emite la primera.",
-                )
-                return
-            tablero = tabla_orquidea(list(COLUMNAS), items, row_key="id")
-            tablero.add_slot("body-cell-estado", SELLO_FILA)
-
-    def cargar() -> None:
-        nonlocal desplazamiento
-        filtros = leer_filtros()
-        mensajes.clear()
-        resultado.clear()
-        cargando.clear()
-        with cargando:
-            estado_cargando(5)
-
-        try:
-            datos = consultar(cliente, filtros)
-        except ErrorApi as error:
+        def cargar() -> None:
+            nonlocal desplazamiento
+            filtros = leer_filtros()
+            mensajes.clear()
+            resultado.clear()
             cargando.clear()
-            mostrar_error(mensajes, error)
-            return
+            with cargando:
+                estado_cargando(5)
 
-        cargando.clear()
-        sesion.filtros_historial = dict(filtros)
-        filas_actuales = filas(datos.get("items", []))
-        pintar(filas_actuales)
+            try:
+                datos = consultar(cliente, filtros)
+            except ErrorApi as error:
+                cargando.clear()
+                mostrar_error(mensajes, error)
+                return
 
-        total = datos.get("total", 0)
-        desplazamiento = datos.get("desplazamiento", desplazamiento)
-        limite_actual = datos.get("limite", filtros["limite"])
-        hasta_numero = min(desplazamiento + len(filas_actuales), total)
-        inicio = desplazamiento + 1 if filas_actuales else 0
-        resumen.text = f"Mostrando {inicio}-{hasta_numero} de {total}"
+            cargando.clear()
+            sesion.filtros_historial = dict(filtros)
+            filas_actuales = filas(datos.get("items", []))
+            pintar(filas_actuales)
 
-    def buscar() -> None:
-        nonlocal desplazamiento
-        desplazamiento = 0
+            total = datos.get("total", 0)
+            desplazamiento = datos.get("desplazamiento", desplazamiento)
+            limite_actual = datos.get("limite", filtros["limite"])
+            hasta_numero = min(desplazamiento + len(filas_actuales), total)
+            inicio = desplazamiento + 1 if filas_actuales else 0
+            resumen.text = f"Mostrando {inicio}-{hasta_numero} de {total}"
+
+        def buscar() -> None:
+            nonlocal desplazamiento
+            desplazamiento = 0
+            cargar()
+
+        def anterior() -> None:
+            nonlocal desplazamiento
+            desplazamiento = max(0, desplazamiento - int(por_pagina.value or 20))
+            cargar()
+
+        def siguiente() -> None:
+            nonlocal desplazamiento
+            desplazamiento += int(por_pagina.value or 20)
+            cargar()
+
+        def limpiar() -> None:
+            nonlocal desplazamiento
+            cliente_input.value = ""
+            estado_input.value = ""
+            fecha_desde.value = ""
+            fecha_hasta.value = ""
+            por_pagina.value = 20
+            desplazamiento = 0
+            cargar()
+
+        with filtros_fila:
+            with ui.row().classes("gap-2"):
+                boton_orquidea("Buscar", buscar)
+                boton_orquidea("Limpiar", limpiar, variante="texto")
+
+        with ui.row().classes("orq-paginacion w-full"):
+            resumen = ui.label().classes("orq-resumen")
+            with ui.row().classes("orq-paginacion-grupo"):
+                boton_orquidea("Anterior", anterior, variante="secundario")
+                boton_orquidea("Siguiente", siguiente, variante="secundario")
+
         cargar()
-
-    def anterior() -> None:
-        nonlocal desplazamiento
-        desplazamiento = max(0, desplazamiento - int(por_pagina.value or 20))
-        cargar()
-
-    def siguiente() -> None:
-        nonlocal desplazamiento
-        desplazamiento += int(por_pagina.value or 20)
-        cargar()
-
-    def limpiar() -> None:
-        nonlocal desplazamiento
-        cliente_input.value = ""
-        estado_input.value = ""
-        fecha_desde.value = ""
-        fecha_hasta.value = ""
-        por_pagina.value = 20
-        desplazamiento = 0
-        cargar()
-
-    with filtros_fila:
-        with ui.row().classes("gap-2"):
-            boton_orquidea("Buscar", buscar)
-            boton_orquidea("Limpiar", limpiar, variante="texto")
-
-    with ui.row().classes("orq-paginacion w-full"):
-        resumen = ui.label().classes("orq-resumen")
-        with ui.row().classes("orq-paginacion-grupo"):
-            boton_orquidea("Anterior", anterior, variante="secundario")
-            boton_orquidea("Siguiente", siguiente, variante="secundario")
-
-    cargar()
