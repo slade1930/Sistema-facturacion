@@ -21,6 +21,7 @@ from app.api.v1.endpoints.ml import (
 from app.ml.asistente import catalogo as catalogo_asistente
 from app.ml.asistente import intenciones
 from app.ml.modelos import asistente as modelo_asistente
+from app.ml.modelos import pronostico as modelo_pronostico
 from app.models.catalogo import (
     Categoria,
     ClienteB2B,
@@ -38,6 +39,7 @@ from app.services import ml_estado, recomendaciones_frio
 
 NO_DISPONIBLE = "Aún no hay suficientes datos para esta predicción."
 SIN_MODELO = "Modelo no entrenado."
+MODELO_HISTORIAL = "pronostico-linea-base-historial"
 BLOQUEADO_PORTAL = (
     "Esa consulta no está disponible en el portal. "
     "Puedes preguntar por ventas por mes, cliente, producto o productos más vendidos."
@@ -71,6 +73,21 @@ def _numero(valor: Any, defecto: float = 0.0) -> float:
         return defecto
 
 
+def _pronostico_desde_historial(serie: list[float], meses: int) -> list[float] | None:
+    """Línea base calculada solo con la serie propia de la empresa."""
+    if not serie:
+        return None
+    if len(serie) >= modelo_pronostico.ESTACIONALIDAD:
+        valores = modelo_pronostico.baseline_mismo_mes_anterior(serie, meses)
+    else:
+        valores = modelo_pronostico.baseline_media_movil(
+            serie, meses, ventana=min(modelo_pronostico.ESTACIONALIDAD, len(serie))
+        )
+    if valores is None:
+        return None
+    return [max(0.0, _numero(valor)) for valor in valores]
+
+
 def _serie_de_empresa(db: Session, cliente_id: int) -> tuple[list[str], list[float]]:
     filas = db.execute(
         select(Factura.fecha, Factura.total).where(
@@ -87,7 +104,7 @@ def _serie_de_empresa(db: Session, cliente_id: int) -> tuple[list[str], list[flo
 
 
 def pronostico_para_empresa(db: Session, cliente_id: int, meses: int) -> dict[str, Any]:
-    """Pronóstico solo de las facturas de la empresa, con caché de 3 minutos."""
+    """Pronóstico de las facturas propias, con línea base si el modelo no alcanza."""
 
     def producir() -> dict[str, Any]:
         nombre, artefacto = pronostico_api._cargar_mejor_modelo()
@@ -98,23 +115,44 @@ def pronostico_para_empresa(db: Session, cliente_id: int, meses: int) -> dict[st
                 "resultado": {"motivo": "sin modelo"},
             }
         periodos, serie = _serie_de_empresa(db, cliente_id)
-        if len(serie) < pronostico_api._ventana_minima(artefacto):
+        if not periodos or not serie:
             return {
                 "evaluado": False,
                 "modelo": nombre,
-                "resultado": {"motivo": "datos insuficientes"},
+                "resultado": {"motivo": "sin datos"},
             }
-        pred = pronostico_api._predecir(artefacto, meses)
-        if pred is None or not periodos:
+
+        pred = None
+        modelo_usado = nombre
+        if isinstance(artefacto, dict) and artefacto.get("tipo") == "lstm":
+            ventana = int(
+                artefacto.get("ventana", pronostico_api.pronostico_lstm.VENTANA)
+            )
+            horizonte = int(
+                artefacto.get("horizonte", pronostico_api.pronostico_lstm.HORIZONTE)
+            )
+            if len(serie) >= ventana and meses <= horizonte:
+                # La red se alimenta con la historia de esta empresa, no con la global.
+                propio = dict(artefacto)
+                propio["historia"] = list(serie)
+                pred = pronostico_api._predecir(propio, meses)
+
+        if pred is None:
+            # Con menos meses (o con otro horizonte) el artefacto entrenado no
+            # aplica: se calcula una línea base con las facturas de la empresa.
+            pred = _pronostico_desde_historial(serie, meses)
+            modelo_usado = MODELO_HISTORIAL
+        if pred is None:
             return {
                 "evaluado": False,
-                "modelo": nombre,
+                "modelo": modelo_usado,
                 "resultado": {"motivo": "sin predicción"},
             }
+
         futuro = pronostico_api._siguientes_periodos(periodos[-1], len(pred))
         return {
             "evaluado": True,
-            "modelo": nombre,
+            "modelo": modelo_usado,
             "resultado": {
                 "nivel": "empresa",
                 "empresa_id": cliente_id,
@@ -122,6 +160,8 @@ def pronostico_para_empresa(db: Session, cliente_id: int, meses: int) -> dict[st
                 # Un pronóstico nunca puede mostrar meses negativos.
                 "valores": [round(max(0.0, _numero(valor)), 2) for valor in pred],
                 "horizonte": meses,
+                "origen": "historial propio",
+                "metodo": "lstm" if modelo_usado == nombre else "linea base",
             },
         }
 

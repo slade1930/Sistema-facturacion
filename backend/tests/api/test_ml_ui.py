@@ -152,17 +152,21 @@ def test_pronostico_nunca_devuelve_meses_negativos(
     from app.api.v1.endpoints.ml import pronostico as modulo_pronostico
     from app.services import ml_ui
 
+    visto: dict[str, list[float]] = {}
+
+    def predecir(artefacto: dict, horizonte: int) -> list[float]:
+        visto["historia"] = list(artefacto.get("historia") or [])
+        return [-5.0, 3.456]
+
     monkeypatch.setattr(
         modulo_pronostico,
         "_cargar_mejor_modelo",
-        lambda: ("modelo-falso", {"tipo": "clasico"}),
+        lambda: (
+            "modelo-falso",
+            {"tipo": "lstm", "ventana": 1, "horizonte": 6, "historia": [999.0]},
+        ),
     )
-    monkeypatch.setattr(
-        modulo_pronostico, "_ventana_minima", lambda artefacto: 1
-    )
-    monkeypatch.setattr(
-        modulo_pronostico, "_predecir", lambda artefacto, horizonte: [-5.0, 3.456]
-    )
+    monkeypatch.setattr(modulo_pronostico, "_predecir", predecir)
     monkeypatch.setattr(
         ml_ui,
         "_serie_de_empresa",
@@ -174,9 +178,111 @@ def test_pronostico_nunca_devuelve_meses_negativos(
     assert respuesta.status_code == 200, respuesta.text
     datos = respuesta.json()
     assert datos["evaluado"] is True
+    assert visto["historia"] == [10.0, 20.0]
     assert datos["resultado"]["empresa_id"] == empresa["cliente_id"]
     assert datos["resultado"]["valores"] == [0.0, 3.46]
     assert datos["resultado"]["periodos"] == ["2026-03", "2026-04"]
+
+
+def test_pronostico_empresa_con_historial_corto_usa_linea_base(
+    client: TestClient, db: Session, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    empresa = next(_empresa(client, uuid4().hex[:6]))
+    from app.api.v1.endpoints.ml import pronostico as modulo_pronostico
+    from app.services import ml_ui
+
+    periodos = [f"2026-{mes:02d}" for mes in range(1, 7)]
+    serie = [100.0, 200.0, 300.0, 400.0, 500.0, 600.0]
+    monkeypatch.setattr(
+        modulo_pronostico,
+        "_cargar_mejor_modelo",
+        lambda: (
+            "pronostico_lstm.pt",
+            {
+                "tipo": "lstm",
+                "ventana": 12,
+                "horizonte": 6,
+                "historia": [1.0] * 20,
+            },
+        ),
+    )
+    monkeypatch.setattr(
+        ml_ui, "_serie_de_empresa", lambda db, cliente_id: (periodos, serie)
+    )
+    respuesta = client.get(
+        "/api/v1/portal/ml/pronostico?meses=6", headers=empresa["headers"]
+    )
+    assert respuesta.status_code == 200, respuesta.text
+    datos = respuesta.json()
+    assert datos["evaluado"] is True
+    assert datos["modelo"] == "pronostico-linea-base-historial"
+    assert datos["resultado"]["valores"] == [350.0] * 6
+    assert datos["resultado"]["periodos"] == [
+        "2026-07", "2026-08", "2026-09", "2026-10", "2026-11", "2026-12",
+    ]
+    assert datos["resultado"]["origen"] == "historial propio"
+
+
+def test_pronostico_empresa_con_horizonte_largo_tambien_proyecta(
+    client: TestClient, db: Session, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    empresa = next(_empresa(client, uuid4().hex[:6]))
+    from app.api.v1.endpoints.ml import pronostico as modulo_pronostico
+    from app.services import ml_ui
+
+    periodos = [f"2025-{mes:02d}" for mes in range(1, 13)]
+    serie = [float(mes * 100) for mes in range(1, 13)]
+    monkeypatch.setattr(
+        modulo_pronostico,
+        "_cargar_mejor_modelo",
+        lambda: (
+            "pronostico_lstm.pt",
+            {
+                "tipo": "lstm",
+                "ventana": 12,
+                "horizonte": 6,
+                "historia": [1.0] * 20,
+            },
+        ),
+    )
+    monkeypatch.setattr(
+        ml_ui, "_serie_de_empresa", lambda db, cliente_id: (periodos, serie)
+    )
+    respuesta = client.get(
+        "/api/v1/portal/ml/pronostico?meses=12", headers=empresa["headers"]
+    )
+    assert respuesta.status_code == 200, respuesta.text
+    datos = respuesta.json()
+    assert datos["evaluado"] is True
+    assert datos["modelo"] == "pronostico-linea-base-historial"
+    assert len(datos["resultado"]["valores"]) == 12
+    assert datos["resultado"]["periodos"][0] == "2026-01"
+    assert datos["resultado"]["periodos"][-1] == "2026-12"
+
+
+def test_pronostico_empresa_sin_facturas_no_inventa_cifras(
+    client: TestClient, db: Session, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    empresa = next(_empresa(client, uuid4().hex[:6]))
+    from app.api.v1.endpoints.ml import pronostico as modulo_pronostico
+    from app.services import ml_ui
+
+    monkeypatch.setattr(
+        modulo_pronostico,
+        "_cargar_mejor_modelo",
+        lambda: ("pronostico_lstm.pt", {"tipo": "lstm", "ventana": 12}),
+    )
+    monkeypatch.setattr(
+        ml_ui, "_serie_de_empresa", lambda db, cliente_id: ([], [])
+    )
+    respuesta = client.get(
+        "/api/v1/portal/ml/pronostico", headers=empresa["headers"]
+    )
+    assert respuesta.status_code == 200, respuesta.text
+    datos = respuesta.json()
+    assert datos["evaluado"] is False
+    assert datos["resultado"] == {"motivo": "sin datos"}
+    assert "valores" not in datos["resultado"]
 
 
 def test_asistente_portal_fuerza_su_empresa_y_totales_coinciden(
