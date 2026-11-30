@@ -2,12 +2,13 @@
 
 from datetime import date
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.api.v1.deps import Actor, get_actor, get_db, requiere_admin, requiere_auth
-from app.models.catalogo import ClienteB2B, SectorEmpresa
+from app.models.catalogo import ClienteB2B, PedidoB2B, SectorEmpresa
+from app.models.facturacion import Factura
 from app.models.seguridad import Cuenta, RolCuenta
 from app.schemas.admin import (
     EmpresaDetalle,
@@ -108,6 +109,46 @@ def cambiar_sector_empresa(
         db, empresa_id, *metricas.rango(None, None)
     )
     return detalle
+
+
+@router.delete("/{empresa_id}", status_code=status.HTTP_204_NO_CONTENT)
+def eliminar_empresa(
+    empresa_id: int,
+    request: Request,
+    db: Session = Depends(get_db),
+    actor: Actor = Depends(get_actor),
+):
+    """Elimina solo empresas sin historial comercial; el resto se suspende."""
+    cliente = db.get(ClienteB2B, empresa_id)
+    if cliente is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Empresa no encontrada.",
+        )
+    if db.scalar(
+        select(PedidoB2B.id).where(PedidoB2B.cliente_id == empresa_id).limit(1)
+    ) is not None:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="La empresa tiene pedidos; susiéndela en vez de eliminarla.",
+        )
+    if db.scalar(
+        select(Factura.id).where(Factura.cliente_id == empresa_id).limit(1)
+    ) is not None:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="La empresa tiene facturas; susiéndela en vez de eliminarla.",
+        )
+    registrar_auditoria(
+        db,
+        "empresa_eliminada",
+        cuenta_id=actor.cuenta_id,
+        detalle=f"Empresa {cliente.nombre_empresa} (id {cliente.id}) eliminada",
+        ip=request.client.host if request.client else None,
+    )
+    db.delete(cliente)
+    db.commit()
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
 @router.put("/{empresa_id}/estado", response_model=EmpresaResumen)
